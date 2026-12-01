@@ -28,3 +28,11 @@ dist/
 .idea/
 .vscode/
 .claude/settings.local.json
+
+# Built web UI (npm run build in ui/)
+/src/project_desk/web/
+
+# UI dependencies and build caches
+node_modules/
+ui/dist/
+*.tsbuildinfo

@@ -269,8 +269,8 @@ Each phase ends with something working and a short write-up.
 
 | Phase | Content | Done when |
 |---|---|---|
-| **0. Foundation** | Repo, `uv`, lint, type checks, tests, pre-commit, CI, `CLAUDE.md`, decision record template, first threat model draft | CI is green on an empty app; first decision records written |
-| **1. Project registry** | Watcher, safe `.als` parser, version store, database, API, minimal UI; notes, tags, releases | My real Ableton folder shows up correctly with metadata; parser fuzz tests pass |
+| **0. Foundation** ✅ | Repo, `uv`, lint, type checks, tests, pre-commit, CI, `CLAUDE.md`, decision record template, first threat model draft | CI is green on an empty app; first decision records written |
+| **1. Project registry** ✅ | Watcher, safe `.als` parser, version store, database, API, minimal UI; notes, tags, releases | My real Ableton folder shows up correctly with metadata; parser fuzz tests pass (done: 77 sets, 504 versions, 0 failures) |
 | **2. Change summaries** | Structural diff, template summaries, LLM summaries with grounding check, tracing | Test set in place, pass rate measured, fallback works |
 | **3. Project checks** | Rule engine and first rules, shared Issue model | Each rule tested; issues visible in the UI |
 | **4. Recording (audio_monitor)** | Record button, writer thread, WAV + sidecar, self-test, schema in this repo | A take of a real session arrives in the inbox with valid JSON; no audio dropouts at normal load |

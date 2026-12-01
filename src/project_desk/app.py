@@ -3,9 +3,11 @@
 import logging
 from collections.abc import AsyncIterator
 from contextlib import asynccontextmanager
+from pathlib import Path
 from typing import Literal
 
 from fastapi import APIRouter, FastAPI
+from fastapi.staticfiles import StaticFiles
 from pydantic import BaseModel
 
 from project_desk import __version__
@@ -20,6 +22,8 @@ logger = logging.getLogger(__name__)
 
 #: The Vite dev server, which proxies API calls during UI development.
 DEV_UI_ORIGINS = ("http://localhost:5173", "http://127.0.0.1:5173")
+#: The built web UI (``npm run build`` in ``ui/``). Not in git; served when present.
+WEB_DIR = Path(__file__).parent / "web"
 
 
 class Health(BaseModel):
@@ -29,8 +33,8 @@ class Health(BaseModel):
     version: str
 
 
-def create_app(settings: Settings | None = None) -> FastAPI:
-    """Build the API application."""
+def create_app(settings: Settings | None = None, *, web_dir: Path = WEB_DIR) -> FastAPI:
+    """Build the API application, plus the web UI when it has been built."""
     settings = settings or Settings()
 
     @asynccontextmanager
@@ -74,5 +78,10 @@ def create_app(settings: Settings | None = None) -> FastAPI:
     for module in (projects, notes, tags, releases):
         api.include_router(module.router)
     app.include_router(api)
+
+    if (web_dir / "index.html").is_file():
+        app.mount("/", StaticFiles(directory=web_dir, html=True), name="web")
+    else:
+        logger.info("web UI not built; run 'npm run build' in ui/ to serve it")
 
     return app

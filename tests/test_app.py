@@ -33,3 +33,30 @@ def test_startup_with_watch_scans_the_roots(tmp_path: Path, music_root: Path) ->
                 break
             time.sleep(0.02)
         assert [p["name"] for p in client.get("/api/projects").json()] == ["song"]
+
+
+def test_built_ui_is_served_with_security_headers(app_settings: Settings, tmp_path: Path) -> None:
+    web = tmp_path / "web"
+    web.mkdir()
+    (web / "index.html").write_text("<!doctype html><title>Project desk</title>")
+
+    app = create_app(app_settings, web_dir=web)
+    with TestClient(app, base_url="http://127.0.0.1:8765") as client:
+        page = client.get("/")
+        api = client.get("/api/projects")
+        docs = client.get("/docs")
+
+    assert page.status_code == 200
+    assert "Project desk" in page.text
+    assert "frame-ancestors 'none'" in page.headers["content-security-policy"]
+    assert page.headers["x-content-type-options"] == "nosniff"
+    assert api.json() == []
+    assert "content-security-policy" not in docs.headers
+
+
+def test_without_a_built_ui_only_the_api_is_served(app_settings: Settings, tmp_path: Path) -> None:
+    with TestClient(
+        create_app(app_settings, web_dir=tmp_path / "missing"), base_url="http://127.0.0.1:8765"
+    ) as client:
+        assert client.get("/").status_code == 404
+        assert client.get("/health").status_code == 200

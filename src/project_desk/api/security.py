@@ -19,6 +19,16 @@ from starlette.responses import JSONResponse, Response
 from starlette.types import ASGIApp
 
 LOOPBACK_HOSTS = frozenset({"127.0.0.1", "localhost", "::1", "[::1]"})
+
+#: The UI only loads its own scripts and styles and talks to its own API. Rendering project data
+#: (track names etc.) can therefore never pull in or run anything from elsewhere.
+CONTENT_SECURITY_POLICY = (
+    "default-src 'self'; img-src 'self' data:; style-src 'self'; script-src 'self'; "
+    "connect-src 'self'; object-src 'none'; base-uri 'none'; frame-ancestors 'none'; "
+    "form-action 'self'"
+)
+#: The interactive API docs load their assets from a CDN and get no CSP.
+_DOCS_PATHS = ("/docs", "/openapi.json")
 SAFE_METHODS = frozenset({"GET", "HEAD", "OPTIONS"})
 
 
@@ -51,7 +61,12 @@ class LocalRequestGuard(BaseHTTPMiddleware):
             if has_body and content_type.split(";")[0].strip() != "application/json":
                 return JSONResponse({"detail": "body must be JSON"}, status_code=415)
 
-        return await call_next(request)
+        response = await call_next(request)
+        response.headers.setdefault("X-Content-Type-Options", "nosniff")
+        response.headers.setdefault("Referrer-Policy", "no-referrer")
+        if not request.url.path.startswith(_DOCS_PATHS):
+            response.headers.setdefault("Content-Security-Policy", CONTENT_SECURITY_POLICY)
+        return response
 
 
 def allowed_origins_for(port: int, extra: tuple[str, ...] = ()) -> frozenset[str]:
