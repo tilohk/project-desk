@@ -98,7 +98,8 @@ def parse_als_bytes(data: bytes) -> LiveSetSnapshot:
     xml = _decompress(data)
     try:
         root = fromstring(xml, forbid_dtd=True)
-    except (ParseError, DefusedXmlException) as error:
+    except (ParseError, DefusedXmlException, LookupError, UnicodeError) as error:
+        # LookupError: the XML declaration names an unknown encoding (found by fuzzing).
         msg = f"invalid XML: {error}"
         raise AlsParseError(msg) from error
     if root.tag != "Ableton":

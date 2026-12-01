@@ -367,6 +367,15 @@ def test_invalid_files_raise(data: bytes, message: str) -> None:
         parse_als_bytes(data)
 
 
+@pytest.mark.parametrize("encoding", ["U0F-8", "no-such-codec"])
+def test_unknown_xml_encoding_is_rejected(encoding: str) -> None:
+    # Regression: found by the fuzz test; used to crash with LookupError.
+    xml = b.live_set().replace('encoding="UTF-8"', f'encoding="{encoding}"')
+
+    with pytest.raises(AlsParseError, match="invalid XML"):
+        parse(xml)
+
+
 def test_entity_expansion_is_rejected() -> None:
     billion_laughs = (
         '<?xml version="1.0"?><!DOCTYPE lolz [<!ENTITY lol "lol">'
