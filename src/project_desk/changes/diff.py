@@ -1,5 +1,6 @@
 """Structural diff between two snapshots of the same Live Set (docs/adr/0006)."""
 
+import re
 from collections import Counter
 from collections.abc import Iterable
 from enum import StrEnum
@@ -13,6 +14,9 @@ from project_desk.als.device_names import display_name
 #: Fader moves smaller than this are not reported (automation-free nudges are noise).
 VOLUME_THRESHOLD_DB = 0.5
 MAIN = "Main"
+#: Ableton prefixes auto-named tracks with their position ("22-Around The Corner Kit") and
+#: renumbers them when tracks before them are added or deleted.
+_AUTO_NUMBER = re.compile(r"^\d+-(?P<rest>.+)$")
 _PITCH_CLASSES = ("C", "C#", "D", "Eb", "E", "F", "F#", "G", "Ab", "A", "Bb", "B")
 
 FactValue = str | int | float | bool | None | list[str]
@@ -139,7 +143,7 @@ def _track(
     new_names: dict[str, str],
 ) -> None:
     name = new.name
-    if old.name != new.name:
+    if old.name != new.name and not _only_renumbered(old.name, new.name):
         builder.add(ChangeKind.TRACK_RENAMED, name, **{"from": old.name}, to=new.name)
     if old.enabled != new.enabled:
         builder.add(ChangeKind.TRACK_ENABLED if new.enabled else ChangeKind.TRACK_DISABLED, name)
@@ -155,6 +159,12 @@ def _track(
         builder.add(ChangeKind.TRACK_REGROUPED, name, from_group=old_group, to_group=new_group)
     _devices(builder, name, old.devices, new.devices)
     _clips(builder, old, new)
+
+
+def _only_renumbered(old: str, new: str) -> bool:
+    """True when only Ableton's automatic number prefix changed, e.g. "22-Kit" -> "17-Kit"."""
+    before, after = _AUTO_NUMBER.match(old), _AUTO_NUMBER.match(new)
+    return before is not None and after is not None and before["rest"] == after["rest"]
 
 
 def _volume_changed(old: float | None, new: float | None) -> bool:

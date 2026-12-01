@@ -30,7 +30,7 @@ Phase 2 adds "what changed since the last save" to every version. The LLM must n
 | `samples_added`, `samples_removed` | count, names |
 | `locator_added`, `locator_removed` | name, time |
 
-Tracks are matched by Ableton's track id, which stays stable across saves. Devices are matched per track by name, so reordering is not reported as a change. Changes to tracks that were added or removed are folded into that one change instead of listing every device on them.
+Tracks are matched by Ableton's track id, which stays stable across saves. Ableton prefixes auto-named tracks with their position ("22-Around The Corner Kit") and renumbers them when tracks before them change; a "rename" that only changes that prefix is not reported (on my library this removed 143 of 271 reported renames). Devices are matched per track by name, so reordering is not reported as a change. Changes to tracks that were added or removed are folded into that one change instead of listing every device on them.
 
 ### 2. Every version gets a template summary; the LLM is optional
 

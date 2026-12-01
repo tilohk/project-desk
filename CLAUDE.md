@@ -17,6 +17,14 @@ All tools run through `uv`; never use the system Python (3.9).
 | All pre-commit hooks | `uv run pre-commit run --all-files` |
 | Parser check against my real library (local only) | `PROJECT_DESK_REAL_LIBRARY="/path/to/projects" uv run pytest tests/test_als_real_library.py` |
 
+Evals (`evals/`, see ADR 0006). Paid calls only with `--confirm`; without it the plan is printed:
+
+| Task | Command |
+|---|---|
+| Regenerate committed synthetic cases | `uv run python -m evals.change_summaries.cases` |
+| Sample private cases from my library (git-ignored) | `uv run python -m evals.change_summaries.make_local_cases` |
+| Run the change-summary eval | `uv run python -m evals.change_summaries.run --cases synthetic,local --reps 2 --confirm` |
+
 Web UI (in `ui/`, Node version pinned in `mise.toml`):
 
 | Task | Command |
@@ -36,6 +44,9 @@ Before saying a change is done, run format, lint, mypy and tests (and the UI che
   - `db/` SQLAlchemy models, sessions, Alembic migrations
   - `importer.py` registers sets and versions; `watcher.py` follows the root folders
   - `api/` routers, schemas, queries, and `security.py` (Host/Origin checks, CSP)
+  - `changes/` structural diff, template sentences, grounded LLM summaries, service and worker
+  - `llm/` client interface (Anthropic implementation), pricing, run logging and daily budget
+- `evals/` — eval cases, graders and runners (results go to `.claude/hillclimb/`)
 - `ui/` — React + TypeScript web UI (Vite)
 - `tests/` — pytest tests; `tests/als_builder.py` builds synthetic Live Sets (real sets are never committed)
 - `docs/PLAN.md` — the plan and phases
@@ -46,7 +57,8 @@ Before saying a change is done, run format, lint, mypy and tests (and the UI che
 ## Rules
 
 - **Code where possible, AI where needed.** Anything that can be measured or parsed is done in code. An LLM only turns facts that code produced into text.
-- **Every LLM feature** has an output schema, a grounding check in code, a fallback without the LLM, and an eval set. No LLM feature is done without all four.
+- **Every LLM feature** has an output schema, a grounding check in code, a fallback without the LLM, and an eval set. No LLM feature is done without all four. Features depend on `LLMClient`, never on the SDK directly; tests use `tests/fake_llm.py` and never call the API.
+- **Changing a prompt, schema, model or grounding rule** bumps `PROMPT_VERSION` and needs an eval run before merging.
 - **No creative suggestions.** Reports describe measurements and differences from references only.
 - **Untrusted input:** `.als` files, track and clip names, notes, and files in the recording inbox are untrusted. Parse with size limits and `defusedxml`; never put them in a prompt without clear separation as data.
 - **Local only:** the server binds to loopback addresses (enforced in `config.py`). Audio never leaves the machine.

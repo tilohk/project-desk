@@ -4,7 +4,7 @@ A local-first platform that keeps track of my Ableton Live projects: what change
 
 It is also a case study in integrating AI into real workflows with a focus on security, quality measurement and AI-assisted development. See [the plan](docs/PLAN.md), the [decision records](docs/adr/) and the [threat model](docs/threat-model.md).
 
-**Status:** phase 1 (project registry) — Live Sets are registered automatically with their metadata and full version history from Ableton's backups, and can be organized with notes, tags, statuses and releases.
+**Status:** phase 2 (change summaries) — every version shows what changed since the previous save, computed from the set's structure. Larger changes can get a short AI summary that is checked against the change list in code before it is shown.
 
 ## Running it
 
@@ -27,6 +27,8 @@ Requires [uv](https://docs.astral.sh/uv/) (it installs the right Python version)
    ```bash
    uv run project-desk
    ```
+
+To turn on AI summaries, set `PROJECT_DESK_LLM_ENABLED=true` in `.env` and provide an Anthropic API key (`ANTHROPIC_API_KEY` in your environment, or `PROJECT_DESK_ANTHROPIC_API_KEY` in `.env`). Spending is capped per day (`PROJECT_DESK_LLM_DAILY_BUDGET_USD`, default $1).
 
 Open http://127.0.0.1:8765. The first start scans all sets and imports their backups (about a minute for ~80 sets with ~500 backups), then follows changes as you save in Ableton. The database lives in `~/Library/Application Support/project-desk`.
 

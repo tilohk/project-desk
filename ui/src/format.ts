@@ -1,3 +1,14 @@
+// Shared with the backend so both show the same names (src/project_desk/als/device_names.py).
+import deviceNames from '../../src/project_desk/als/device_names.json'
+
+const DEVICE_NAMES: Record<string, string> = deviceNames
+
+/** Ableton's display name for an internal device type, e.g. Eq8 -> EQ Eight. */
+export function deviceLabel(name: string, kind: string): string {
+  if (kind !== 'native' && kind !== 'rack') return name
+  return DEVICE_NAMES[name] ?? name
+}
+
 const PITCH_CLASSES = ['C', 'C♯', 'D', 'E♭', 'E', 'F', 'F♯', 'G', 'A♭', 'A', 'B♭', 'B']
 
 export const STATUS_LABELS = {

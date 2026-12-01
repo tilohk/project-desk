@@ -301,3 +301,21 @@ def test_group_changes_between_groups() -> None:
 def test_display_names_fall_back_to_the_internal_name() -> None:
     assert display_name("Eq8") == "EQ Eight"
     assert display_name("SomeFutureDevice") == "SomeFutureDevice"
+
+
+def test_automatic_track_renumbering_is_not_a_rename() -> None:
+    old = LiveSetSnapshot(
+        tracks=(
+            track("7", "22-Around The Corner Kit"),
+            track("8", "3-Pigments"),
+            track("9", "Bass"),
+        )
+    )
+    new = LiveSetSnapshot(
+        tracks=(track("7", "17-Around The Corner Kit"), track("8", "3-Lead"), track("9", "2-Bass"))
+    )
+
+    assert template_summary(diff_snapshots(old, new)) == [
+        "Renamed track '3-Pigments' to '3-Lead'.",
+        "Renamed track 'Bass' to '2-Bass'.",
+    ]

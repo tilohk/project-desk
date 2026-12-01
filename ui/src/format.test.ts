@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { formatBytes, formatDb, formatLength, formatRelative, formatScale, formatTempo } from './format'
+import { deviceLabel, formatBytes, formatDb, formatLength, formatRelative, formatScale, formatTempo } from './format'
 
 describe('format', () => {
   it('formats sizes', () => {
@@ -33,6 +33,13 @@ describe('format', () => {
     expect(formatScale(4, null, 2)).toBe('E (scale 2)')
     expect(formatScale(0, null, null)).toBe('C')
     expect(formatScale(null, 'Major', null)).toBe('–')
+  })
+
+  it('maps native device names but leaves plugins alone', () => {
+    expect(deviceLabel('Eq8', 'native')).toBe('EQ Eight')
+    expect(deviceLabel('InstrumentGroupDevice', 'rack')).toBe('Instrument Rack')
+    expect(deviceLabel('Eq8', 'plugin')).toBe('Eq8')
+    expect(deviceLabel('SomethingNew', 'native')).toBe('SomethingNew')
   })
 
   it('formats relative times', () => {
