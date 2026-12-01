@@ -120,3 +120,9 @@ def test_missing_usage_fails_loudly(tmp_path: Path) -> None:
 def test_case_validation_rejects_unknown_fields() -> None:
     with pytest.raises(ValueError, match="Extra inputs"):
         Case.model_validate({**CASES[0].model_dump(), "unexpected": 1})
+
+
+def test_summary_without_scored_rows_points_to_the_errors(tmp_path: Path) -> None:
+    (tmp_path / "errors.jsonl").write_text('{"case_id": "a"}\n{"case_id": "b"}\n')
+
+    assert summarize(tmp_path / "results.jsonl").startswith("No scored rows. 2 call(s) failed")

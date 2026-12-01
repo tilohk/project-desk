@@ -42,3 +42,4 @@ ui/dist/
 /.claude/hillclimb/**/traces/
 /.claude/hillclimb/**/report.html
 /.claude/hillclimb/**/state.json
+/.claude/hillclimb/**/pilot/

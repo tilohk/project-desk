@@ -19,6 +19,7 @@ from project_desk.llm.runs import (
 )
 from tests.fake_llm import answer
 
+REAL_COMPLETE = AnthropicClient.complete
 REQUEST = LLMRequest(model="claude-opus-5-5", system="s", user="u", schema={"type": "object"})
 
 
@@ -103,6 +104,8 @@ def fake_message(text: str, stop_reason: str = "end_turn") -> Any:
 def patched_client(
     monkeypatch: pytest.MonkeyPatch, result: Any
 ) -> tuple[AnthropicClient, list[dict[str, Any]]]:
+    # conftest blocks complete(); restore it here, the SDK call itself is replaced below.
+    monkeypatch.setattr(AnthropicClient, "complete", REAL_COMPLETE)
     client = AnthropicClient(api_key="test-key-not-real")
     calls: list[dict[str, Any]] = []
 

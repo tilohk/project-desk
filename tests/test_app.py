@@ -7,6 +7,7 @@ from fastapi.testclient import TestClient
 from project_desk import __version__
 from project_desk.app import create_app
 from project_desk.config import Settings
+from project_desk.llm.client import AnthropicClient, LLMRequest
 from tests import als_builder as b
 
 
@@ -60,3 +61,10 @@ def test_without_a_built_ui_only_the_api_is_served(app_settings: Settings, tmp_p
     ) as client:
         assert client.get("/").status_code == 404
         assert client.get("/health").status_code == 200
+
+
+def test_tests_cannot_reach_the_real_api() -> None:
+    with pytest.raises(AssertionError, match="real Anthropic API"):
+        AnthropicClient(api_key="not-a-real-key").complete(
+            LLMRequest(model="m", system="s", user="u", schema={})
+        )

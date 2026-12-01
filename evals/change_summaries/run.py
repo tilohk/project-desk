@@ -156,6 +156,10 @@ def run_eval(
 
 
 def summarize(results: Path) -> str:
+    errors = results.with_name("errors.jsonl")
+    if not results.exists():
+        count = len(errors.read_text("utf-8").splitlines()) if errors.exists() else 0
+        return f"No scored rows. {count} call(s) failed; see {errors}"
     rows = [json.loads(line) for line in results.read_text("utf-8").splitlines() if line.strip()]
     scored = [row for row in rows if row["status"] == "ok"]
     lines = [f"{len(scored)} scored rows ({len(rows) - len(scored)} truncated)"]
