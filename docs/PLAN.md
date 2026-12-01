@@ -1,0 +1,307 @@
+# Project plan: Ableton project desk (working title)
+
+A local-first platform that keeps track of my Ableton Live projects: what changed, what to do next, how they're grouped into releases, and what technical problems the mix has. AI is used only where it adds something that regular code can't, and never for creative decisions.
+
+The project has two goals:
+
+1. **A tool I actually use** in my music production workflow.
+2. **A portfolio case study** that shows professional AI integration: security, quality measurement (evals), observability and a deliberate AI-assisted development process.
+
+---
+
+## 1. Guiding principles
+
+| Principle | What it means in practice |
+|---|---|
+| **Code where possible, AI where needed** | BPM, sizes, clipping, loudness and frequency balance are measured in code. The LLM only turns measured facts into readable text. |
+| **The model only gets facts** | Every LLM input is built from parsed or measured data. Every claim in the output must point back to a fact, and this is checked automatically. |
+| **The human decides** | AI suggests tags and explains problems. I confirm, correct, or mark something as an artistic choice. |
+| **No AI in creative decisions** | Reports describe technical measurements and differences from my own references, never "this would sound better if…". |
+| **Local-first and private** | Unreleased music and audio never leave the machine. Only metadata, differences and numbers go to the LLM API. |
+| **Measured, not assumed** | Every AI feature has a test set and a score before it counts as done. |
+
+## 2. Scope
+
+**In scope:**
+- Automatic registration of Ableton projects with metadata
+- Summaries of what changed between saves
+- Notes, tags, and grouping into EPs and albums
+- Technical project checks (from the `.als` file)
+- Audio recording in audio_monitor and audio analysis on the platform
+- Recommendations with an "artistic choice" option
+- AI tag suggestions, an MCP server
+
+**Out of scope (for now):**
+- Multiple users, collaborators, hosting in the cloud
+- Per-track analysis (only the stereo master is recorded)
+- Automatic export or render from Ableton
+- Any creative or arrangement suggestions
+- A release planning agent (possible stretch goal after phase 8)
+
+## 3. Architecture
+
+```
+┌──────────────────────┐        ┌────────────────────────────────────────────────┐
+│ Ableton Live         │        │ Project desk (this repo, Python, local)        │
+│  *.als + Backup/     │──FS───▶│  Watcher ─▶ .als parser ─▶ Version store       │
+└──────────┬───────────┘ events │                 │              │               │
+           │ process tap        │                 ▼              ▼               │
+┌──────────▼───────────┐        │           Project checks   Change diff         │
+│ audio_monitor (Swift)│        │                 │              │               │
+│  manual Record button│        │  Inbox ─▶ Audio analysis ─▶ Issues ─┐          │
+│  WAV + JSON sidecar  │──FS───▶│  watcher   (DSP, Python)            │          │
+└──────────────────────┘ inbox  │                                     ▼          │
+                                │  Suppression rules ("artistic choice") filter  │
+                                │                                     │          │
+                                │  LLM layer (Claude API): summaries, reports,   │
+                                │  tag suggestions — grounded + checked          │
+                                │                                     │          │
+                                │  SQLite ◀─ API (FastAPI) ─▶ Web UI, MCP server │
+                                └────────────────────────────────────────────────┘
+```
+
+**Components:**
+
+| Component | Responsibility |
+|---|---|
+| **Project watcher** | Watches the configured Ableton folders for saved `.als` files (FSEvents via `watchdog`). Debounces Ableton's save behavior. |
+| **`.als` parser** | Safely decompresses and parses the XML. Extracts tempo, time signature, tracks, devices and plugins, samples, arrangement length, and file sizes. |
+| **Version store** | Saves a snapshot of the parsed project on every save (plus imported `Backup/` files), so changes can be compared over time. Stores parsed data, not copies of the `.als`. |
+| **Change diff** | A structural comparison between two snapshots (tracks, devices, clips, tempo, etc.). |
+| **Project checks** | Rules that run on the parsed project, like a linter. |
+| **Inbox watcher** | Picks up recordings from audio_monitor and assigns them to a project. |
+| **Audio analysis** | Signal processing on recordings: clipping, loudness, frequency balance, stereo and phase. Produces structured issues. |
+| **Suppression rules** | Removes issues marked as artistic choices before anything is reported. |
+| **LLM layer** | One small module per AI feature, each with its own prompt, output schema, test set and checks. |
+| **API + web UI** | Projects, versions, notes, tags, releases, reports. |
+| **MCP server** | Read-only access to project data for Claude and other MCP clients. |
+
+## 4. Tech stack (recommended defaults, confirm before phase 0)
+
+| Area | Choice | Reason |
+|---|---|---|
+| Platform language | Python 3.13 with `uv` | Best ecosystem for audio analysis and LLM tooling |
+| API | FastAPI + Pydantic | Typed schemas shared with LLM output validation |
+| Database | SQLite (SQLAlchemy + Alembic migrations) | Local, single user, zero setup. Can move to Postgres later. |
+| Audio analysis | `numpy`, `scipy`, `soundfile`, `pyloudnorm`, `librosa` | Standard, well-tested |
+| XML parsing | `defusedxml` with size limits | Safe parsing of untrusted files |
+| LLM | Claude through the Anthropic Python SDK; model chosen per feature based on eval results | Structured output, tool use, MCP |
+| Web UI | React + TypeScript (Vite) | Common in job postings; kept simple |
+| Observability | Langfuse (self-hosted) or OpenTelemetry | Traces, cost, latency per LLM call |
+| Quality | `ruff`, `mypy --strict`, `pytest`, pre-commit, GitHub Actions | |
+| Recording | Swift, in the existing audio_monitor repo | Already captures Ableton's audio directly |
+
+## 5. Data model (first draft)
+
+- **Project**: id, name, path to `.als`, folder, created, last saved, status (idea / in progress / mixing / done), current version
+- **ProjectVersion**: id, project, saved at, source (save / backup import), parsed snapshot (JSON), metadata (BPM, time signature, length, track count, size), change summary
+- **Note**: id, project, text, created, done flag, optional link to a version
+- **Tag**: id, name, category (genre, mood, status, custom); **ProjectTag** with source (manual / AI suggestion accepted)
+- **Release**: id, title, type (single / EP / album), planned date; **ReleaseTrack** with order
+- **Recording**: id, project, version (at record time), file path, start, duration, sample rate, sidecar data, analysis status
+- **Issue**: id, recording or version, type, frequency band, time range, measured value, threshold, severity, fingerprint, status (open / suppressed)
+- **SuppressionRule**: id, project, issue type, scope, band, accepted measured value, tolerance, reason, created
+- **ReferenceTrack**: id, name, genre, measured profile (loudness, frequency balance), used for comparisons
+- **LLMRun**: id, feature, model, prompt version, input hash, output, check result, tokens, cost, latency
+
+## 6. Feature design
+
+### 6.1 Project registration
+
+- Watch one or more root folders. A project is registered when its `.als` file is first seen.
+- On each save: parse, store a new version, update the metadata, and trigger the change summary and project checks.
+- Ableton writes files in several steps. Debounce (e.g. 2 s with no further changes) and ignore temporary files.
+- Moved or renamed projects: match by folder identity and content, and let me merge duplicates manually in the UI.
+
+### 6.2 Change summaries
+
+1. Compare the new snapshot with the previous one in code. Result: a structured list of changes (`track_added`, `device_added`, `tempo_changed`, `clip_removed`, …).
+2. Small changes (e.g. only one volume tweak) get a summary built from a template, with no LLM call.
+3. Larger changes go to the LLM with a strict output schema. Every sentence must reference at least one change ID.
+4. A **grounding check** in code verifies that every referenced ID exists and that numbers in the text match the diff. If it fails, show the template version instead.
+
+### 6.3 Notes, tags, releases
+
+- Normal create, edit, delete. Notes can be linked to a version ("noted at v14").
+- AI tag suggestions (phase 7) are shown as suggestions only. Accepting or rejecting one is stored and becomes test data.
+
+### 6.4 Project checks (from the `.als` file)
+
+Each rule is a small function with an ID, a severity and its own unit test. First set of rules:
+- Missing samples, sample rate mismatch
+- Master gain above 0 dB, no limiter or clipper on the master
+- Extreme track gain, tracks that are muted or unused
+- Heavy plugins that aren't frozen (if this can be read reliably)
+
+Checks create the same **Issue** objects as audio analysis, so they share the same suppression rules and report.
+
+### 6.5 Recording in audio_monitor (Swift)
+
+- A **Record analysis take** item in the menu and context menu, plus a hotkey. A visible recording indicator in the bar.
+- The code that receives Ableton's audio (the IO proc) copies samples into a second lock-free ring buffer. No file access, allocation or locks on that thread.
+- A writer thread writes a 32-bit float WAV at the tap's sample rate. On stop, it finishes the file and writes the sidecar JSON.
+- Files go to the configured inbox, first as `.partial`, then renamed when complete, so the platform never reads a half-written file.
+- If the ring buffer overflows, count the dropped frames and record them in the sidecar instead of failing silently.
+- Extend `--selftest`: record a test signal, read it back, compare samples.
+
+**Sidecar JSON (contract v1):**
+
+```json
+{
+  "schema_version": 1,
+  "take_id": "uuid",
+  "source": "ableton",
+  "started_at": "2026-12-01T14:32:10Z",
+  "duration_s": 212.4,
+  "sample_rate": 48000,
+  "channels": 2,
+  "format": "wav-f32",
+  "audio_file": "take-2026-12-01T143210Z.wav",
+  "dropped_frames": 0,
+  "live_metrics": {
+    "integrated_lufs": -9.8,
+    "max_sample_peak_db": 0.4,
+    "clip_events": [{ "t_s": 92.1, "peak_db": 0.4 }]
+  },
+  "app_version": "1.x"
+}
+```
+
+The JSON format has a schema file in this repo. The platform rejects unknown major versions. `live_metrics` is only for display: the official numbers come from the platform's own analysis.
+
+### 6.6 Matching recordings to projects
+
+- The recording is assigned to the project whose `.als` was saved most recently before the recording started, and to that project's current version.
+- The UI shows the assignment and lets me change it, so a wrong guess is easy to fix.
+- If no project was saved in the last few hours, the recording is marked "unassigned" and nothing is guessed.
+
+### 6.7 Audio analysis
+
+The analysis produces **Issues**, not text. First set:
+
+| Issue type | Measurement |
+|---|---|
+| `clipping` | Samples at or above 0 dBFS, counted per time range, and true peak (with oversampling) |
+| `loudness` | Integrated, short-term max, loudness range compared to a target I choose |
+| `low_mid_buildup` (muddiness) | Energy in about 200–500 Hz compared to my references for the genre |
+| `harshness` | Energy in about 2–5 kHz compared to references |
+| `low_end_stereo` | Stereo width and correlation below about 150 Hz |
+| `phase` | Phase correlation near or below 0 over time ranges |
+
+- Thresholds live in a config file and are part of the test set, not hard-coded in prompts.
+- Comparing to references: I add reference tracks per genre once; the platform stores only their measured profiles.
+- Trends: the same issue measured over several versions shows whether it got better or worse.
+
+### 6.8 Recommendations and "artistic choice"
+
+**Flow:** issues → suppression filter → LLM report → UI.
+
+- In the report, each issue can be marked **"Artistic choice"** with an optional reason (e.g. "intended clipping on the drop").
+- This creates a **SuppressionRule**. Suppressed issues are removed **in code, before the LLM sees anything**. The prompt never contains "please ignore X", because a prompt instruction is not reliable; a filter is.
+- Suppressed issues are still measured and shown in a collapsed "Accepted as artistic choices" section, so nothing disappears silently, and I can undo the rule there.
+
+**What a rule matches (first version):**
+- The same project + issue type + frequency band (where relevant)
+- **Scope**: this project only (default) or all projects (e.g. "I always clip my drums on purpose")
+- **Tolerance**: the rule stores the measured value at the time I accepted it. If a later recording is clearly worse (e.g. clipping 3 dB higher, or a lot more clipped samples), the issue comes back as "worse than what you accepted". Default tolerance per issue type, adjustable.
+
+**Known limit:** recordings start at different points, so "the clipping at 1:32" can't be reliably matched between takes. The first version therefore works per issue type and band, not per time range. Matching specific sections (e.g. by aligning takes using their loudness curves) is a possible improvement for later.
+
+### 6.9 LLM report
+
+- Input: the remaining (not suppressed) issues as JSON, plus project metadata and trends. No audio.
+- Output: a structured, prioritized list. Each item references the issue IDs and the measured values it's based on.
+- Checks in code: every referenced ID exists, numbers match the measurements, and no forbidden creative language appears (a list of phrases to block, plus checks in the test set).
+- If any check fails: show the issues in a plain table without the LLM text.
+
+### 6.10 MCP server
+
+Read-only tools, for example: `list_projects`, `get_project`, `get_changes(project, since)`, `get_open_issues(project)`, `search_notes(query)`. No write tools in the first version. That's a deliberate security decision and goes in the case study.
+
+## 7. Security
+
+A threat model in `docs/threat-model.md`, based on the OWASP Top 10 for LLM applications. Main points:
+
+| Risk | Mitigation |
+|---|---|
+| Malicious `.als` file (zip bomb, XML attacks) | Size limit on decompression, `defusedxml`, parsing timeouts, fuzz tests with broken files |
+| Prompt injection through track names, clip names, notes, sidecar data | Treat all of these as data: clearly separated in the prompt, length limits, structured output only, grounding check. Test set includes injection attempts. |
+| Model output used without checking | Every output is validated against a schema and checked against the facts. Never executed, never trusted as HTML. |
+| File paths escaping the watched folders | Resolve and check all paths, ignore symlinks that point outside |
+| Tampered or broken inbox files | Validate the JSON schema, check that the WAV matches the sidecar, limit file sizes |
+| API access from other apps on the machine | Bind to localhost only, a local token for the API, CORS limited to the UI |
+| Secrets | API key in macOS Keychain or a `.env` excluded from git; secret scanning in CI |
+| Privacy of unreleased music | Audio stays local, only numbers go to the API. Recordings are converted to FLAC or deleted after analysis (configurable). |
+| MCP server misuse | Read-only tools, localhost only |
+
+## 8. Quality: evals and tests
+
+| Feature | Test set | Score |
+|---|---|---|
+| `.als` parser | Real projects from my library (only parsed data committed), plus broken files | Exact field matches |
+| Change diff | Pairs of project versions with hand-written expected changes | Exact match |
+| Change summaries | ~40 version pairs | Grounding check pass rate, LLM-as-judge for completeness and readability, checked against my own ratings |
+| Audio analysis | **Synthetic test files with known problems**: deliberately clipped audio, a +6 dB boost at 300 Hz, out-of-phase bass, etc. | Exact detection: did it find the problem, with the right value and time range |
+| Suppression rules | Rule and issue combinations, including "worse than accepted" | Exact match |
+| LLM report | Issue sets including injection attempts and suppressed issues | Grounding pass rate, no suppressed issue mentioned, no creative language |
+| Tag suggestions | My accept / reject history | Precision and recall |
+
+- Evals run in CI for every change to prompts, models or thresholds. Results are stored, so the case study can show how scores changed over time.
+- Model changes are decided by eval results and cost, not by feel.
+
+## 9. Observability
+
+- Every LLM call is traced: feature, model, prompt version, tokens, cost, latency, check result.
+- A small dashboard or log view: cost per feature per week, failure rates, how often a fallback was used.
+- A cost limit per day, with a fallback to template output when the limit is reached.
+
+## 10. AI-assisted development process
+
+- `CLAUDE.md` with architecture, conventions and commands; kept up to date.
+- Write a short spec or decision record **before** each feature (`docs/adr/`), then implement with Claude Code.
+- Custom skills or hooks for repeated tasks (e.g. "add a new project check rule" with tests).
+- AI code review in CI, with me doing the final review.
+- A running log in `docs/ai-dev-log.md`: where AI helped, where it produced wrong or insecure code, and how I caught it. This becomes a section of the case study.
+
+## 11. Phases
+
+Each phase ends with something working and a short write-up.
+
+| Phase | Content | Done when |
+|---|---|---|
+| **0. Foundation** | Repo, `uv`, lint, type checks, tests, pre-commit, CI, `CLAUDE.md`, decision record template, first threat model draft | CI is green on an empty app; first decision records written |
+| **1. Project registry** | Watcher, safe `.als` parser, version store, database, API, minimal UI; notes, tags, releases | My real Ableton folder shows up correctly with metadata; parser fuzz tests pass |
+| **2. Change summaries** | Structural diff, template summaries, LLM summaries with grounding check, tracing | Test set in place, pass rate measured, fallback works |
+| **3. Project checks** | Rule engine and first rules, shared Issue model | Each rule tested; issues visible in the UI |
+| **4. Recording (audio_monitor)** | Record button, writer thread, WAV + sidecar, self-test, schema in this repo | A take of a real session arrives in the inbox with valid JSON; no audio dropouts at normal load |
+| **5. Audio analysis** | Inbox watcher, matching to projects, analysis, synthetic test files, references, trends | All synthetic problems detected correctly |
+| **6. Recommendations** | Suppression rules ("artistic choice"), LLM report with checks, UI | Suppressed issues never appear in reports; "worse than accepted" works; report test set passes |
+| **7. AI tag suggestions** | Suggestions with accept / reject, scoring from my history | Precision and recall measured |
+| **8. MCP server** | Read-only tools, documentation | Usable from Claude Code or Claude Desktop |
+| **9. Case study** | Write-up, architecture diagram, eval results, demo video (about 3 min), cleaned-up repos | Published in the portfolio |
+
+Phase 4 is in a different repo and doesn't depend on phases 1–3, so it can be done in parallel.
+
+## 12. Risks
+
+| Risk | Mitigation |
+|---|---|
+| The `.als` format changes between Ableton versions or is harder to parse than expected | Start the parser with my real projects; test across several Live versions; keep unknown parts as raw data |
+| Scope grows into a full project management tool | Keep the normal create/edit features minimal; the time goes into the AI and quality parts |
+| Recording disturbs audio_monitor's real-time behavior | Separate ring buffer and writer thread; measure dropped frames; self-test |
+| Audio analysis thresholds are noisy and produce too many false warnings | Tune with references and synthetic tests; suppression rules; severity levels |
+| LLM costs | Template output for small changes, cost limit, cheaper model where the evals allow it |
+
+## 13. Decisions made
+
+- Recording is **manual** (a Record button in audio_monitor).
+- Recordings are matched to the **most recently saved project**, and can be reassigned in the UI.
+- Issues can be marked as **"artistic choice"** and are then filtered out in code before reporting; they come back only if they get clearly worse.
+- The platform is **local-only and single-user** for now.
+
+## 14. Open decisions
+
+- Confirm the tech stack in section 4 (especially React + TypeScript for the UI).
+- Repository name and whether it's public from the start (recommended: public, with no real audio or private project data committed).
+- Langfuse (self-hosted) or plain OpenTelemetry for tracing.
+- Recordings after analysis: keep as FLAC, or delete.

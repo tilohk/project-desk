@@ -1,0 +1,30 @@
+# Python
+__pycache__/
+*.py[cod]
+.venv/
+.mypy_cache/
+.ruff_cache/
+.pytest_cache/
+.coverage
+htmlcov/
+dist/
+
+# Secrets and local config
+.env
+.env.*
+!.env.example
+
+# Local data: never commit audio or private project data
+/data/
+*.wav
+*.flac
+*.aif
+*.aiff
+*.mp3
+*.als
+
+# OS / editors
+.DS_Store
+.idea/
+.vscode/
+.claude/settings.local.json
