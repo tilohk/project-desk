@@ -13,7 +13,7 @@ from project_desk.api.schemas import (
     VersionDetail,
     VersionSummary,
 )
-from project_desk.db.models import Note, Project, ProjectTag, ProjectVersion
+from project_desk.db.models import ChangeSummary, Note, Project, ProjectTag, ProjectVersion
 
 _TEMPO = ProjectVersion.snapshot["tempo_bpm"].as_float()
 _TRACK_COUNT = func.json_array_length(ProjectVersion.snapshot["tracks"])
@@ -32,7 +32,17 @@ def version_summaries(session: Session, project_id: int) -> list[VersionSummary]
         .where(ProjectVersion.project_id == project_id)
         .order_by(ProjectVersion.saved_at.desc())
     )
-    return [VersionSummary.model_validate(row, from_attributes=True) for row in rows]
+    summaries = [VersionSummary.model_validate(row, from_attributes=True) for row in rows]
+    headlines = dict(
+        session.execute(
+            select(ChangeSummary.version_id, ChangeSummary.headline)
+            .where(ChangeSummary.version_id.in_([v.id for v in summaries]))
+            .order_by(ChangeSummary.created_at)
+        ).all()
+    )
+    for version in summaries:
+        version.summary_headline = headlines.get(version.id)
+    return summaries
 
 
 def version_detail(version: ProjectVersion) -> VersionDetail:

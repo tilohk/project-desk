@@ -6,6 +6,7 @@ watcher go through it, so the path checks below apply to every file that gets in
 
 import logging
 import re
+from collections.abc import Callable
 from dataclasses import dataclass, field
 from datetime import UTC, datetime
 from enum import StrEnum
@@ -73,9 +74,17 @@ def file_time(path: Path) -> datetime:
 
 
 class Importer:
-    def __init__(self, session_factory: sessionmaker[Session], roots: list[Path]) -> None:
+    def __init__(
+        self,
+        session_factory: sessionmaker[Session],
+        roots: list[Path],
+        *,
+        on_new_save: Callable[[int], None] | None = None,
+    ) -> None:
         self._sessions = session_factory
         self._roots = [root.resolve() for root in roots]
+        #: Called with the version id when a known set gets a new save (not on first import).
+        self._on_new_save = on_new_save
 
     # Path checks (threat model T3)
 
@@ -157,10 +166,14 @@ class Importer:
                 session.add(project)
                 session.flush()  # assigns the id
             project.missing = False
-            added = _add_version(session, project, parsed, saved_at, VersionSource.SAVE)
+            version_id = _add_version(session, project, parsed, saved_at, VersionSource.SAVE)
+            added = version_id is not None
             backups = self._import_backups(session, project, resolved) if created else 0
             session.flush()
             project_id = project.id
+
+        if added and not created and self._on_new_save is not None and version_id is not None:
+            self._on_new_save(version_id)
 
         if created:
             status = ImportStatus.CREATED
@@ -192,7 +205,7 @@ class Importer:
                 return ImportResult(ImportStatus.REJECTED, path, "set is not registered")
             added = _add_version(session, project, parsed, saved_at, VersionSource.BACKUP)
             project_id = project.id
-        status = ImportStatus.UPDATED if added else ImportStatus.UNCHANGED
+        status = ImportStatus.UPDATED if added is not None else ImportStatus.UNCHANGED
         return ImportResult(status, path, project_id=project_id)
 
     # Internals
@@ -234,8 +247,8 @@ def _add_version(
     parsed: ParsedSet,
     saved_at: datetime,
     source: VersionSource,
-) -> bool:
-    """Add a version unless the same content is already stored. Returns True if added.
+) -> int | None:
+    """Add a version unless the same content is already stored. Returns its id if added.
 
     Versions are added by id rather than through ``project.versions``, which would load every
     stored snapshot of the project.
@@ -247,22 +260,21 @@ def _add_version(
         )
     ).first()
     if exists is not None:
-        return False
-    session.add(
-        ProjectVersion(
-            project_id=project.id,
-            content_hash=parsed.content_hash,
-            saved_at=saved_at,
-            source=source,
-            file_size_bytes=parsed.file_size_bytes,
-            snapshot_schema_version=SNAPSHOT_SCHEMA_VERSION,
-            snapshot=parsed.snapshot.model_dump(mode="json"),
-        )
+        return None
+    version = ProjectVersion(
+        project_id=project.id,
+        content_hash=parsed.content_hash,
+        saved_at=saved_at,
+        source=source,
+        file_size_bytes=parsed.file_size_bytes,
+        snapshot_schema_version=SNAPSHOT_SCHEMA_VERSION,
+        snapshot=parsed.snapshot.model_dump(mode="json"),
     )
+    session.add(version)
     session.flush()
     if project.last_saved_at is None or saved_at >= project.last_saved_at:
         _copy_latest_metadata(project, parsed, saved_at)
-    return True
+    return version.id
 
 
 def _copy_latest_metadata(project: Project, parsed: ParsedSet, saved_at: datetime) -> None:

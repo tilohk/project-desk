@@ -78,6 +78,8 @@ class VersionSummary(_Out):
     file_size_bytes: int
     tempo_bpm: float | None
     track_count: int
+    #: Headline of a stored LLM change summary, if there is one.
+    summary_headline: str | None = None
 
 
 class VersionDetail(VersionSummary):

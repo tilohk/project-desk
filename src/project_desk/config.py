@@ -4,7 +4,7 @@ import ipaddress
 from pathlib import Path
 from typing import Literal
 
-from pydantic import Field, field_validator
+from pydantic import AliasChoices, Field, SecretStr, field_validator
 from pydantic_settings import BaseSettings, SettingsConfigDict
 
 
@@ -28,6 +28,18 @@ class Settings(BaseSettings):
     data_dir: Path = Path.home() / "Library" / "Application Support" / "project-desk"
     #: Scan the roots on start and watch them for changes.
     watch: bool = True
+
+    #: LLM change summaries (ADR 0006). Off until explicitly enabled.
+    llm_enabled: bool = False
+    llm_model: str = "claude-opus-5-5"
+    llm_effort: Literal["low", "medium", "high"] = "low"
+    #: Spend limit per local day in USD; templates are used once it is reached.
+    llm_daily_budget_usd: float = Field(default=1.0, ge=0)
+    #: Optional. Without it the SDK uses ANTHROPIC_API_KEY or an ``ant auth login`` profile.
+    anthropic_api_key: SecretStr | None = Field(
+        default=None,
+        validation_alias=AliasChoices("PROJECT_DESK_ANTHROPIC_API_KEY", "ANTHROPIC_API_KEY"),
+    )
 
     @property
     def database_url(self) -> str:

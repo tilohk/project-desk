@@ -9,6 +9,7 @@ authors = [
 requires-python = ">=3.13"
 dependencies = [
     "alembic>=1.20.1",
+    "anthropic>=2.16.0",
     "defusedxml>=0.7.1",
     "fastapi>=0.165.0",
     "pydantic-settings>=2.16.3",
@@ -26,7 +27,6 @@ build-backend = "uv_build"
 
 [dependency-groups]
 dev = [
-    "httpx>=0.29.0",
     "hypothesis>=6.170.27",
     "mypy>=2.4.1",
     "pre-commit>=4.7.0",
@@ -66,12 +66,7 @@ warn_unreachable = true
 testpaths = ["tests"]
 addopts = ["--strict-markers", "--strict-config", "-ra"]
 xfail_strict = true
-filterwarnings = [
-    "error",
-    # Starlette's TestClient asks for a successor package of httpx. Kept on httpx until that
-    # package has been reviewed as a dependency (see docs/ai-dev-log.md).
-    "ignore:Using `httpx` with `starlette.testclient` is deprecated:starlette.exceptions.StarletteDeprecationWarning",
-]
+filterwarnings = ["error"]
 
 [tool.coverage.run]
 source = ["project_desk"]

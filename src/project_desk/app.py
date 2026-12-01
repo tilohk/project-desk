@@ -11,11 +11,13 @@ from fastapi.staticfiles import StaticFiles
 from pydantic import BaseModel
 
 from project_desk import __version__
-from project_desk.api import notes, projects, releases, tags
+from project_desk.api import changes, notes, projects, releases, tags
 from project_desk.api.security import LocalRequestGuard, allowed_origins_for
+from project_desk.changes.service import LLMSettings, SummaryWorker
 from project_desk.config import Settings
 from project_desk.db.session import create_db_engine, make_session_factory, migrate
 from project_desk.importer import Importer
+from project_desk.llm.client import AnthropicClient, LLMClient
 from project_desk.watcher import SetWatcher
 
 logger = logging.getLogger(__name__)
@@ -33,8 +35,17 @@ class Health(BaseModel):
     version: str
 
 
-def create_app(settings: Settings | None = None, *, web_dir: Path = WEB_DIR) -> FastAPI:
-    """Build the API application, plus the web UI when it has been built."""
+def create_app(
+    settings: Settings | None = None,
+    *,
+    web_dir: Path = WEB_DIR,
+    llm_client: LLMClient | None = None,
+) -> FastAPI:
+    """Build the API application, plus the web UI when it has been built.
+
+    ``llm_client`` replaces the Anthropic client (tests); it is only used when LLM summaries
+    are enabled in the settings.
+    """
     settings = settings or Settings()
 
     @asynccontextmanager
@@ -43,9 +54,19 @@ def create_app(settings: Settings | None = None, *, web_dir: Path = WEB_DIR) -> 
         engine = create_db_engine(settings.database_url)
         migrate(engine)
         session_factory = make_session_factory(engine)
-        importer = Importer(session_factory, settings.roots)
+        llm = _llm_settings(settings, llm_client)
+        worker = None
+        if llm.client is not None:
+            worker = SummaryWorker(session_factory, llm)
+            worker.start()
+        importer = Importer(
+            session_factory,
+            settings.roots,
+            on_new_save=None if worker is None else worker.submit,
+        )
         app.state.session_factory = session_factory
         app.state.importer = importer
+        app.state.llm = llm
         watcher = None
         if settings.watch and settings.roots:
             watcher = SetWatcher(importer, settings.roots)
@@ -55,6 +76,8 @@ def create_app(settings: Settings | None = None, *, web_dir: Path = WEB_DIR) -> 
         finally:
             if watcher is not None:
                 watcher.stop()
+            if worker is not None:
+                worker.stop()
             engine.dispose()
 
     app = FastAPI(
@@ -75,7 +98,7 @@ def create_app(settings: Settings | None = None, *, web_dir: Path = WEB_DIR) -> 
         return Health(status="ok", version=__version__)
 
     api = APIRouter(prefix="/api")
-    for module in (projects, notes, tags, releases):
+    for module in (projects, notes, tags, releases, changes):
         api.include_router(module.router)
     app.include_router(api)
 
@@ -85,3 +108,21 @@ def create_app(settings: Settings | None = None, *, web_dir: Path = WEB_DIR) -> 
         logger.info("web UI not built; run 'npm run build' in ui/ to serve it")
 
     return app
+
+
+def _llm_settings(settings: Settings, override: LLMClient | None) -> LLMSettings:
+    client: LLMClient | None = None
+    if settings.llm_enabled:
+        key = settings.anthropic_api_key
+        client = override or AnthropicClient(None if key is None else key.get_secret_value())
+        logger.info(
+            "LLM summaries on (%s, budget $%.2f/day)",
+            settings.llm_model,
+            settings.llm_daily_budget_usd,
+        )
+    return LLMSettings(
+        client=client,
+        model=settings.llm_model,
+        effort=settings.llm_effort,
+        daily_budget_usd=settings.llm_daily_budget_usd,
+    )

@@ -196,3 +196,67 @@ class ReleaseTrack(Base):
 
     release: Mapped[Release] = relationship(back_populates="tracks")
     project: Mapped[Project] = relationship()
+
+
+class LLMRunStatus(StrEnum):
+    OK = "ok"
+    FAILED_CHECK = "failed_check"  # answered, but the grounding check rejected it
+    REFUSAL = "refusal"
+    TRUNCATED = "truncated"
+    ERROR = "error"  # API, network or parsing error
+
+
+class LLMRun(Base):
+    """One call to the LLM, kept for cost tracking, debugging and evals (ADR 0006)."""
+
+    __tablename__ = "llm_runs"
+    __table_args__ = (Index("ix_llm_runs_created", "created_at"),)
+
+    id: Mapped[int] = mapped_column(primary_key=True)
+    feature: Mapped[str] = mapped_column(String(64))
+    #: The model requested; ``served_model`` differs after a server-side fallback.
+    model: Mapped[str] = mapped_column(String(64))
+    served_model: Mapped[str] = mapped_column(String(64))
+    prompt_version: Mapped[str] = mapped_column(String(32))
+    input_hash: Mapped[str] = mapped_column(String(64))
+    input_text: Mapped[str] = mapped_column(Text)
+    output_text: Mapped[str] = mapped_column(Text)
+    status: Mapped[LLMRunStatus] = mapped_column(str_enum(LLMRunStatus))
+    check_failures: Mapped[list[str]] = mapped_column(JSON, default=list)
+    stop_reason: Mapped[str | None] = mapped_column(String(32))
+    error: Mapped[str | None] = mapped_column(Text)
+    input_tokens: Mapped[int] = mapped_column(default=0)
+    output_tokens: Mapped[int] = mapped_column(default=0)
+    cache_read_tokens: Mapped[int] = mapped_column(default=0)
+    cache_write_tokens: Mapped[int] = mapped_column(default=0)
+    cost_usd: Mapped[float | None]
+    latency_ms: Mapped[int] = mapped_column(default=0)
+    request_id: Mapped[str | None] = mapped_column(String(64))
+    created_at: Mapped[datetime] = mapped_column(default=utc_now)
+
+
+class ChangeSummary(Base):
+    """An LLM summary of the changes from one version to the next that passed its checks.
+
+    Template summaries are not stored; they are computed when requested.
+    """
+
+    __tablename__ = "change_summaries"
+    __table_args__ = (
+        UniqueConstraint("version_id", "previous_version_id", "prompt_version", "model"),
+    )
+
+    id: Mapped[int] = mapped_column(primary_key=True)
+    version_id: Mapped[int] = mapped_column(
+        ForeignKey("project_versions.id", ondelete="CASCADE"), index=True
+    )
+    previous_version_id: Mapped[int] = mapped_column(
+        ForeignKey("project_versions.id", ondelete="CASCADE")
+    )
+    prompt_version: Mapped[str] = mapped_column(String(32))
+    model: Mapped[str] = mapped_column(String(64))
+    headline: Mapped[str] = mapped_column(Text)
+    #: ``[{"text": ..., "change_ids": [...]}, ...]``
+    points: Mapped[list[dict[str, Any]]] = mapped_column(JSON)
+    llm_run_id: Mapped[int | None] = mapped_column(ForeignKey("llm_runs.id", ondelete="SET NULL"))
+    created_at: Mapped[datetime] = mapped_column(default=utc_now)
