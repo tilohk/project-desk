@@ -8,9 +8,13 @@ authors = [
 ]
 requires-python = ">=3.13"
 dependencies = [
+    "alembic>=1.20.1",
+    "defusedxml>=0.7.1",
     "fastapi>=0.165.0",
     "pydantic-settings>=2.16.3",
+    "sqlalchemy>=2.1.9",
     "uvicorn[standard]>=0.55.0",
+    "watchdog>=7.1.1",
 ]
 
 [project.scripts]
@@ -23,11 +27,13 @@ build-backend = "uv_build"
 [dependency-groups]
 dev = [
     "httpx>=0.29.0",
+    "hypothesis>=6.170.27",
     "mypy>=2.4.1",
     "pre-commit>=4.7.0",
     "pytest>=9.2.0",
     "pytest-cov>=7.1.0",
     "ruff>=0.17.6",
+    "types-defusedxml>=0.7.0.20260504",
 ]
 
 [tool.ruff]
@@ -40,10 +46,12 @@ select = [
     "E", "W", "F", "I", "B", "UP", "SIM", "C4", "RUF",
     "S",    # bandit security rules
     "N", "PT", "RET", "PTH", "TID", "ARG", "ERA",
+    "DTZ",  # timezone-aware datetimes only
 ]
 
 [tool.ruff.lint.per-file-ignores]
 "tests/**" = ["S101"]  # assert is how pytest works
+"src/project_desk/db/migrations/versions/**" = ["E501"]  # generated migrations
 
 [tool.ruff.lint.flake8-tidy-imports]
 ban-relative-imports = "all"

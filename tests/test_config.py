@@ -48,3 +48,20 @@ def test_out_of_range_ports_are_rejected(monkeypatch: pytest.MonkeyPatch, port: 
 
     with pytest.raises(ValidationError):
         Settings()
+
+
+def test_roots_are_expanded_and_must_be_absolute(monkeypatch: pytest.MonkeyPatch) -> None:
+    monkeypatch.setenv("PROJECT_DESK_ROOTS", '["~/Music", "/Volumes/Studio"]')
+
+    settings = Settings()
+
+    assert settings.roots == [Path.home() / "Music", Path("/Volumes/Studio")]
+
+    with pytest.raises(ValidationError, match="must be absolute"):
+        Settings(roots=[Path("relative/folder")])
+
+
+def test_database_lives_in_the_data_dir(tmp_path: Path) -> None:
+    settings = Settings(data_dir=tmp_path)
+
+    assert settings.database_url == f"sqlite:///{tmp_path / 'project-desk.db'}"

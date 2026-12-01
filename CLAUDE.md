@@ -15,13 +15,29 @@ All tools run through `uv`; never use the system Python (3.9).
 | Type check | `uv run mypy` |
 | Tests with coverage | `uv run pytest --cov` |
 | All pre-commit hooks | `uv run pre-commit run --all-files` |
+| Parser check against my real library (local only) | `PROJECT_DESK_REAL_LIBRARY="/path/to/projects" uv run pytest tests/test_als_real_library.py` |
 
-Before saying a change is done, run format, lint, mypy and tests. All four must pass.
+Web UI (in `ui/`, Node version pinned in `mise.toml`):
+
+| Task | Command |
+|---|---|
+| Install | `npm ci` |
+| Dev server with hot reload (proxies `/api` to :8765) | `npm run dev` |
+| Type check / lint / tests | `npm run typecheck`, `npm run lint`, `npm test` |
+| Build (output is served by the backend) | `npm run build` |
+
+Before saying a change is done, run format, lint, mypy and tests (and the UI checks when `ui/` changed). All must pass. When chaining checks in a shell, use `set -o pipefail` so a failing command piped into `tail` still stops the chain.
 
 ## Layout
 
-- `src/project_desk/` — the application package (`app.py` FastAPI factory, `config.py` settings, `cli.py` entry point)
-- `tests/` — pytest tests, mirroring the package
+- `src/project_desk/` — the application package
+  - `app.py` FastAPI factory, `config.py` settings, `cli.py` entry point
+  - `als/` safe `.als` parser and snapshot models
+  - `db/` SQLAlchemy models, sessions, Alembic migrations
+  - `importer.py` registers sets and versions; `watcher.py` follows the root folders
+  - `api/` routers, schemas, queries, and `security.py` (Host/Origin checks, CSP)
+- `ui/` — React + TypeScript web UI (Vite)
+- `tests/` — pytest tests; `tests/als_builder.py` builds synthetic Live Sets (real sets are never committed)
 - `docs/PLAN.md` — the plan and phases
 - `docs/adr/` — architecture decision records
 - `docs/threat-model.md` — threats and mitigations; update it when a feature adds an input, output or integration
@@ -37,4 +53,6 @@ Before saying a change is done, run format, lint, mypy and tests. All four must 
 - **Never commit** audio, `.als` files, real project data or secrets. `.gitignore` and the gitleaks hook enforce this.
 - **New dependencies:** only add a package after checking it is the real, maintained project (name, publisher, repository). Never add one because a warning or error message suggested its name.
 - **Decisions:** a change that affects architecture, security or a public contract gets an ADR in `docs/adr/` (copy `0000-template.md`).
+- **Database changes** need a migration: `uv run alembic -c alembic.ini revision --autogenerate -m "..."`, then review it. `tests/test_db.py` fails if models and migrations differ.
+- **Datetimes** are always timezone-aware UTC (ruff `DTZ` rules; the database rejects naive values).
 - Typing is `mypy --strict`. Imports are absolute. Prefer small, pure functions that are easy to test.
