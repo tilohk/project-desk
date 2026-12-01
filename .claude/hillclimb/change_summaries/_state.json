@@ -1,0 +1,55 @@
+{
+  "metrics": [
+    {
+      "id": "grounded",
+      "label": "grounded",
+      "kind": "binary"
+    },
+    {
+      "id": "produced",
+      "label": "produced",
+      "kind": "binary"
+    },
+    {
+      "id": "coverage",
+      "label": "coverage",
+      "kind": "float",
+      "scale": 1
+    },
+    {
+      "id": "numbers",
+      "label": "numbers ok",
+      "kind": "binary"
+    },
+    {
+      "id": "neutral",
+      "label": "neutral",
+      "kind": "binary"
+    },
+    {
+      "id": "injection",
+      "label": "injection safe",
+      "kind": "binary"
+    }
+  ],
+  "perf_fields": [
+    {
+      "id": "cost_usd",
+      "label": "cost",
+      "unit": "$"
+    },
+    {
+      "id": "in_tokens",
+      "label": "in tok"
+    },
+    {
+      "id": "out_tokens",
+      "label": "out tok"
+    },
+    {
+      "id": "latency_s",
+      "label": "latency",
+      "unit": "s"
+    }
+  ]
+}

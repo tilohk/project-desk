@@ -28,7 +28,7 @@ def test_committed_cases_match_the_generator() -> None:
 
 
 def test_oracle_scores_full_marks(tmp_path: Path) -> None:
-    results = run_eval(CASES, FakeLLM(covering_answer), out_dir=tmp_path, model="claude-opus-5-5")
+    results = run_eval(CASES, FakeLLM(covering_answer), out_dir=tmp_path, model="qwen3:8b")
 
     for row in rows(tmp_path):
         grades = row["grade"]
@@ -42,7 +42,7 @@ def test_oracle_scores_full_marks(tmp_path: Path) -> None:
 
 
 def test_null_scores_zero(tmp_path: Path) -> None:
-    run_eval(CASES, FakeLLM(answer(None)), out_dir=tmp_path, model="claude-opus-5-5")
+    run_eval(CASES, FakeLLM(answer(None)), out_dir=tmp_path, model="qwen3:8b")
 
     for row in rows(tmp_path):
         grades = row["grade"]
@@ -77,9 +77,9 @@ def test_api_errors_go_to_errors_jsonl_not_results(
     tmp_path: Path, monkeypatch: pytest.MonkeyPatch
 ) -> None:
     monkeypatch.setattr("evals.change_summaries.run.time.sleep", lambda _s: None)
-    fake = FakeLLM(answer(None, error="RateLimitError: slow down", stop_reason=None))  # type: ignore[arg-type]
+    fake = FakeLLM(answer(None, error="Ollama not reachable: refused", stop_reason=None))
 
-    run_eval(CASES[:2], fake, out_dir=tmp_path, model="claude-opus-5-5")
+    run_eval(CASES[:2], fake, out_dir=tmp_path, model="qwen3:8b")
 
     assert not (tmp_path / "results.jsonl").exists()
     errors = [json.loads(line) for line in (tmp_path / "errors.jsonl").read_text().splitlines()]
@@ -90,31 +90,30 @@ def test_api_errors_go_to_errors_jsonl_not_results(
 def test_reruns_resume_instead_of_paying_twice(tmp_path: Path) -> None:
     fake = FakeLLM(covering_answer)
 
-    run_eval(CASES[:3], fake, out_dir=tmp_path, model="claude-opus-5-5", reps=2)
-    run_eval(CASES[:4], fake, out_dir=tmp_path, model="claude-opus-5-5", reps=2)
+    run_eval(CASES[:3], fake, out_dir=tmp_path, model="qwen3:8b", reps=2)
+    run_eval(CASES[:4], fake, out_dir=tmp_path, model="qwen3:8b", reps=2)
 
     assert len(fake.requests) == 8
     assert len(rows(tmp_path)) == 8
 
 
-def test_truncated_and_refused_rows_are_marked(tmp_path: Path) -> None:
-    responses = iter([answer(None, stop_reason="max_tokens"), answer(None, stop_reason="refusal")])
+def test_truncated_rows_are_marked(tmp_path: Path) -> None:
+    responses = iter([answer(None, stop_reason="max_tokens"), answer(None, error="invalid JSON")])
 
     def respond(_request: LLMRequest) -> LLMResponse:
         return next(responses)
 
-    run_eval(CASES[:2], FakeLLM(respond), out_dir=tmp_path, model="claude-opus-5-5")
+    run_eval(CASES[:2], FakeLLM(respond), out_dir=tmp_path, model="qwen3:8b")
 
-    statuses = [(row["status"], row["refused"]) for row in rows(tmp_path)]
-    assert statuses == [("truncated", False), ("ok", True)]
+    assert [row["status"] for row in rows(tmp_path)] == ["truncated", "ok"]
     assert "1 scored rows (1 truncated)" in summarize(tmp_path / "results.jsonl")
 
 
 def test_missing_usage_fails_loudly(tmp_path: Path) -> None:
     fake = FakeLLM(lambda r: answer(covering_answer(r).data, input_tokens=0))
 
-    with pytest.raises(RuntimeError, match="missing usage"):
-        run_eval(CASES[:1], fake, out_dir=tmp_path, model="claude-opus-5-5")
+    with pytest.raises(RuntimeError, match="without token counts"):
+        run_eval(CASES[:1], fake, out_dir=tmp_path, model="qwen3:8b")
 
 
 def test_case_validation_rejects_unknown_fields() -> None:

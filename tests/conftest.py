@@ -14,17 +14,17 @@ from project_desk.db.session import create_db_engine, make_session_factory, migr
 
 @pytest.fixture(autouse=True)
 def _isolate_from_local_config(monkeypatch: pytest.MonkeyPatch) -> None:
-    """Tests never read the developer's .env, never see real API keys, never call the API."""
+    """Tests never read the developer's .env and never call a real model."""
     monkeypatch.setitem(Settings.model_config, "env_file", None)
     for name in list(os.environ):
-        if name.startswith(("PROJECT_DESK_", "ANTHROPIC_")):
+        if name.startswith("PROJECT_DESK_"):
             monkeypatch.delenv(name)
 
     def no_network(*_args: object) -> object:
-        msg = "a test tried to call the real Anthropic API; use tests/fake_llm.py"
+        msg = "a test tried to call a real model; use tests/fake_llm.py"
         raise AssertionError(msg)
 
-    monkeypatch.setattr("project_desk.llm.client.AnthropicClient.complete", no_network)
+    monkeypatch.setattr("project_desk.llm.client.OllamaClient.complete", no_network)
 
 
 @pytest.fixture

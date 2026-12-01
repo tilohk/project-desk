@@ -136,7 +136,7 @@ def test_length_and_point_limits() -> None:
 
 
 def test_request_separates_instructions_from_data() -> None:
-    request = build_request(CHANGES, CONTEXT, model="claude-opus-5-5")
+    request = build_request(CHANGES, CONTEXT, model="qwen3:8b")
 
     assert request.system == SYSTEM_PROMPT
     assert request.schema == OUTPUT_SCHEMA
@@ -189,20 +189,20 @@ def test_no_changes_template() -> None:
 def test_accepted_llm_summary() -> None:
     fake = FakeLLM(answer(GOOD.model_dump()))
 
-    result = summarize(CHANGES, CONTEXT, fake, model="claude-opus-5-5")
+    result = summarize(CHANGES, CONTEXT, fake, model="qwen3:8b")
 
     assert result.source == "llm"
     assert result.headline == GOOD.headline.text
     assert len(result.points) == 3
     assert result.reasons == []
-    assert fake.requests[0].effort == "low"
+    assert fake.requests[0].thinking is False
+    assert fake.requests[0].max_tokens == 2048
 
 
 @pytest.mark.parametrize(
     ("response", "reasons"),
     [
         (answer(None, error="APIConnectionError: boom"), ["error: APIConnectionError: boom"]),
-        (answer(None, stop_reason="refusal"), ["refusal"]),
         (answer(None, stop_reason="max_tokens"), ["truncated"]),
         (answer(None), ["no output"]),
         (answer({"headline": {"text": "x", "change_ids": []}, "points": []}), None),
@@ -249,3 +249,9 @@ def test_blocked_words_inside_names_are_allowed() -> None:
 
     assert check_summary(ok, changes) == []
     assert check_summary(judging, changes) == ["point 1 uses evaluative words ['great', 'sounds']"]
+
+
+def test_thinking_gets_a_larger_output_limit() -> None:
+    request = build_request(CHANGES, CONTEXT, model="qwen3:8b", thinking=True)
+
+    assert (request.thinking, request.max_tokens) == (True, 8192)

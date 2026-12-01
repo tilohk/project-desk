@@ -1,41 +1,183 @@
+"""The Ollama client against a small fake Ollama server on localhost, and run logging."""
+
+import json
+import threading
+from collections.abc import Iterator
 from datetime import UTC, datetime
-from types import SimpleNamespace
+from http.server import BaseHTTPRequestHandler, HTTPServer
 from typing import Any
 
-import anthropic
-import httpx2 as httpx
 import pytest
 from sqlalchemy.orm import Session
 
 from project_desk.db.models import LLMRunStatus
-from project_desk.llm.client import FALLBACK_BETA, AnthropicClient, LLMRequest
-from project_desk.llm.pricing import cost_usd
-from project_desk.llm.runs import (
-    budget_allows,
-    record_run,
-    runs_since,
-    spent_today,
-    start_of_local_day,
-)
+from project_desk.llm.client import LLMRequest, OllamaClient, require_loopback_url
+from project_desk.llm.runs import record_run, runs_today, start_of_local_day
 from tests.fake_llm import answer
 
-REAL_COMPLETE = AnthropicClient.complete
-REQUEST = LLMRequest(model="claude-opus-5-5", system="s", user="u", schema={"type": "object"})
+REAL_COMPLETE = OllamaClient.complete
+REQUEST = LLMRequest(model="qwen3:8b", system="s", user="u", schema={"type": "object"})
 
 
-def test_cost_uses_the_price_table() -> None:
-    assert cost_usd("claude-opus-5-5", input_tokens=1_000_000, output_tokens=0) == 4.0
-    assert cost_usd(
-        "claude-haiku-5-5",
-        input_tokens=1000,
-        output_tokens=500,
-        cache_read_tokens=2000,
-        cache_write_tokens=1000,
-    ) == pytest.approx(0.000495)
-    assert cost_usd("unknown-model", input_tokens=1, output_tokens=1) is None
+class FakeOllama:
+    """Records requests and replies with a scripted status and body."""
+
+    def __init__(self) -> None:
+        self.requests: list[dict[str, Any]] = []
+        self.status = 200
+        self.body: Any = {}
+
+    def handler(self) -> type[BaseHTTPRequestHandler]:
+        fake = self
+
+        class Handler(BaseHTTPRequestHandler):
+            def do_POST(self) -> None:
+                length = int(self.headers["Content-Length"])
+                fake.requests.append(
+                    {"path": self.path, "body": json.loads(self.rfile.read(length))}
+                )
+                payload = (
+                    fake.body if isinstance(fake.body, bytes) else json.dumps(fake.body).encode()
+                )
+                self.send_response(fake.status)
+                self.send_header("Content-Type", "application/json")
+                self.end_headers()
+                self.wfile.write(payload)
+
+            def log_message(self, *_args: object) -> None:
+                pass
+
+        return Handler
 
 
-def test_runs_are_recorded_with_cost(session: Session) -> None:
+@pytest.fixture
+def ollama(monkeypatch: pytest.MonkeyPatch) -> Iterator[tuple[FakeOllama, OllamaClient]]:
+    monkeypatch.setattr(OllamaClient, "complete", REAL_COMPLETE)  # conftest blocks it
+    fake = FakeOllama()
+    server = HTTPServer(("127.0.0.1", 0), fake.handler())
+    thread = threading.Thread(target=server.serve_forever, daemon=True)
+    thread.start()
+    try:
+        yield fake, OllamaClient(f"http://127.0.0.1:{server.server_port}", timeout=5)
+    finally:
+        server.shutdown()
+        server.server_close()
+
+
+def reply(content: str, done_reason: str = "stop") -> dict[str, Any]:
+    return {
+        "model": "qwen3:8b",
+        "message": {"role": "assistant", "content": content},
+        "done": True,
+        "done_reason": done_reason,
+        "prompt_eval_count": 812,
+        "eval_count": 95,
+    }
+
+
+def test_client_sends_schema_and_local_options(ollama: tuple[FakeOllama, OllamaClient]) -> None:
+    fake, client = ollama
+    fake.body = reply('{"ok": true}')
+
+    response = client.complete(REQUEST)
+
+    assert response.data == {"ok": True}
+    assert (response.input_tokens, response.output_tokens) == (812, 95)
+    assert response.stop_reason == "end"
+    assert response.error is None
+    sent = fake.requests[0]
+    assert sent["path"] == "/api/chat"
+    body = sent["body"]
+    assert body["format"] == {"type": "object"}
+    assert body["stream"] is False
+    assert body["think"] is False
+    assert body["messages"] == [
+        {"role": "system", "content": "s"},
+        {"role": "user", "content": "u"},
+    ]
+    assert body["options"] == {"temperature": 0, "num_ctx": 16384, "num_predict": 2048}
+
+
+@pytest.mark.parametrize(
+    ("content", "done_reason", "stop_reason", "error"),
+    [
+        ("not json", "stop", "end", "invalid JSON"),
+        ("[1, 2]", "stop", "end", "JSON output is not an object"),
+        ('{"cut', "length", "max_tokens", None),
+    ],
+)
+def test_client_reports_unusable_output(
+    ollama: tuple[FakeOllama, OllamaClient],
+    content: str,
+    done_reason: str,
+    stop_reason: str,
+    error: str | None,
+) -> None:
+    fake, client = ollama
+    fake.body = reply(content, done_reason)
+
+    response = client.complete(REQUEST)
+
+    assert response.data is None
+    assert response.stop_reason == stop_reason
+    assert (response.error or "").startswith(error or "")
+    assert (response.error is None) == (error is None)
+
+
+def test_client_reports_server_errors(ollama: tuple[FakeOllama, OllamaClient]) -> None:
+    fake, client = ollama
+    fake.status, fake.body = 404, {"error": "model 'qwen3:8b' not found"}
+
+    response = client.complete(REQUEST)
+
+    assert response.stop_reason is None
+    assert response.error == 'HTTP 404: {"error": "model \'qwen3:8b\' not found"}'
+
+
+def test_client_reports_garbage_responses(ollama: tuple[FakeOllama, OllamaClient]) -> None:
+    fake, client = ollama
+    fake.body = b"<html>not ollama</html>"
+
+    response = client.complete(REQUEST)
+
+    assert (response.error or "").startswith("invalid response from Ollama")
+
+
+def test_client_reports_an_unreachable_server(monkeypatch: pytest.MonkeyPatch) -> None:
+    monkeypatch.setattr(OllamaClient, "complete", REAL_COMPLETE)
+    with socket_closed_port() as port:
+        response = OllamaClient(f"http://127.0.0.1:{port}", timeout=2).complete(REQUEST)
+
+    assert response.stop_reason is None
+    assert (response.error or "").startswith("Ollama not reachable")
+
+
+def socket_closed_port() -> Any:
+    import contextlib
+    import socket
+
+    @contextlib.contextmanager
+    def closed() -> Iterator[int]:
+        with socket.socket() as sock:
+            sock.bind(("127.0.0.1", 0))
+            port = sock.getsockname()[1]
+        yield port
+
+    return closed()
+
+
+@pytest.mark.parametrize("url", ["http://10.0.0.5:11434", "http://ollama.example.com"])
+def test_client_refuses_remote_servers(url: str) -> None:
+    with pytest.raises(ValueError, match="must run on this machine"):
+        OllamaClient(url)
+    with pytest.raises(ValueError, match="must run on this machine"):
+        require_loopback_url(url)
+
+
+# Run logging
+
+
+def test_runs_are_recorded_and_counted(session: Session) -> None:
     run = record_run(
         session,
         feature="change_summary",
@@ -45,29 +187,24 @@ def test_runs_are_recorded_with_cost(session: Session) -> None:
         status=LLMRunStatus.OK,
         check_failures=[],
     )
-
-    assert run.cost_usd == pytest.approx(0.018)
-    assert run.served_model == "claude-opus-5-5"
-    assert len(run.input_hash) == 64
-    assert spent_today(session) == pytest.approx(0.018)
-    assert [r.id for r in runs_since(session, days=1)] == [run.id]
-
-
-def test_budget_blocks_unknown_models_and_overspending(session: Session) -> None:
-    assert budget_allows(session, "claude-opus-5-5", 0.01) is True
-    assert budget_allows(session, "typo-model", 100.0) is False
-
     record_run(
         session,
-        feature="f",
+        feature="change_summary",
         prompt_version="v1",
         request=REQUEST,
-        response=answer(None, input_tokens=10_000, output_tokens=0),
-        status=LLMRunStatus.ERROR,
-        check_failures=[],
+        response=answer(None),
+        status=LLMRunStatus.FAILED_CHECK,
+        check_failures=["changes not covered: ['c2']"],
     )
 
-    assert budget_allows(session, "claude-opus-5-5", 0.01) is False
+    assert (run.model, run.input_tokens, run.output_tokens, run.latency_ms) == (
+        "qwen3:8b",
+        2000,
+        500,
+        1234,
+    )
+    assert len(run.input_hash) == 64
+    assert runs_today(session) == {LLMRunStatus.OK: 1, LLMRunStatus.FAILED_CHECK: 1}
 
 
 def test_day_starts_at_local_midnight() -> None:
@@ -77,107 +214,3 @@ def test_day_starts_at_local_midnight() -> None:
 
     assert start.astimezone().hour == 0
     assert start <= now
-
-
-# The Anthropic client wrapper, with the SDK call replaced
-
-
-def fake_message(text: str, stop_reason: str = "end_turn") -> Any:
-    message = SimpleNamespace(
-        content=[
-            SimpleNamespace(type="thinking", thinking=""),
-            SimpleNamespace(type="text", text=text),
-        ],
-        model="claude-opus-5-5",
-        stop_reason=stop_reason,
-        usage=SimpleNamespace(
-            input_tokens=100,
-            output_tokens=20,
-            cache_read_input_tokens=None,
-            cache_creation_input_tokens=5,
-        ),
-    )
-    message._request_id = "req_1"
-    return message
-
-
-def patched_client(
-    monkeypatch: pytest.MonkeyPatch, result: Any
-) -> tuple[AnthropicClient, list[dict[str, Any]]]:
-    # conftest blocks complete(); restore it here, the SDK call itself is replaced below.
-    monkeypatch.setattr(AnthropicClient, "complete", REAL_COMPLETE)
-    client = AnthropicClient(api_key="test-key-not-real")
-    calls: list[dict[str, Any]] = []
-
-    def create(**kwargs: Any) -> Any:
-        calls.append(kwargs)
-        if isinstance(result, Exception):
-            raise result
-        return result
-
-    monkeypatch.setattr(client._client.beta.messages, "create", create)
-    return client, calls
-
-
-def test_client_sends_structured_output_with_fallbacks(monkeypatch: pytest.MonkeyPatch) -> None:
-    client, calls = patched_client(monkeypatch, fake_message('{"ok": true}'))
-
-    response = client.complete(REQUEST)
-
-    assert response.data == {"ok": True}
-    assert (response.input_tokens, response.cache_read_tokens, response.cache_write_tokens) == (
-        100,
-        0,
-        5,
-    )
-    assert response.request_id == "req_1"
-    sent = calls[0]
-    assert sent["output_config"] == {
-        "effort": "low",
-        "format": {"type": "json_schema", "schema": {"type": "object"}},
-    }
-    assert sent["fallbacks"] == "default"
-    assert sent["betas"] == [FALLBACK_BETA]
-    assert "temperature" not in sent
-
-
-@pytest.mark.parametrize(
-    ("text", "stop_reason", "error"),
-    [
-        ("not json", "end_turn", "invalid JSON"),
-        ("[1, 2]", "end_turn", "JSON output is not an object"),
-        ("", "refusal", None),
-        ('{"cut', "max_tokens", None),
-    ],
-)
-def test_client_reports_unusable_output(
-    monkeypatch: pytest.MonkeyPatch, text: str, stop_reason: str, error: str | None
-) -> None:
-    client, _ = patched_client(monkeypatch, fake_message(text, stop_reason))
-
-    response = client.complete(REQUEST)
-
-    assert response.data is None
-    assert response.stop_reason == stop_reason
-    if error is None:
-        assert response.error is None
-    else:
-        assert response.error is not None
-        assert response.error.startswith(error)
-
-
-def test_client_turns_api_errors_into_responses(monkeypatch: pytest.MonkeyPatch) -> None:
-    error = anthropic.APIConnectionError(request=httpx.Request("POST", "https://api.anthropic.com"))
-    client, _ = patched_client(monkeypatch, error)
-
-    response = client.complete(REQUEST)
-
-    assert response.data is None
-    assert response.error is not None
-    assert response.error.startswith("APIConnectionError")
-
-
-def test_client_without_key_uses_sdk_credential_resolution(monkeypatch: pytest.MonkeyPatch) -> None:
-    monkeypatch.setenv("ANTHROPIC_API_KEY", "env-key-not-real")
-
-    assert AnthropicClient()._client.api_key == "env-key-not-real"

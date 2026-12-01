@@ -37,7 +37,7 @@ export function VersionChanges({ versionId, onSummarized }: { versionId: number;
       {data.summary ? (
         <div className="ai-summary">
           <p className="ai-headline">
-            <span className="badge" title={`Written by ${data.summary.model} from the change list`}>
+            <span className="badge" title={`Written on this Mac by ${data.summary.model} from the change list`}>
               AI
             </span>{' '}
             {data.summary.headline}

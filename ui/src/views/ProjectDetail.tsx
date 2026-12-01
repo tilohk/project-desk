@@ -202,8 +202,8 @@ export function ProjectDetail({ id }: { id: number }) {
             </ol>
             {usage.data?.enabled && (
               <p className="muted changes-note">
-                AI today: ${usage.data.spent_today_usd.toFixed(2)} of ${usage.data.daily_budget_usd.toFixed(2)} budget
-                ({usage.data.model})
+                AI summaries run locally with {usage.data.model}. Today: {usage.data.accepted_today} of{' '}
+                {usage.data.runs_today} accepted.
               </p>
             )}
           </div>

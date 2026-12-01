@@ -1,6 +1,6 @@
 # 0006. Change summaries: code diff first, grounded LLM text second
 
-- **Status:** accepted
+- **Status:** accepted; model, cost and budget parts superseded by [0007](0007-local-llm-only.md)
 - **Date:** 2026-12-01
 
 ## Context

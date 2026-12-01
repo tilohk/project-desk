@@ -114,9 +114,8 @@ export interface VersionChanges {
 export interface LlmUsage {
   enabled: boolean
   model: string
-  daily_budget_usd: number
-  spent_today_usd: number
   runs_today: number
+  accepted_today: number
 }
 
 /** Below this many changes the template sentences are used (mirrors MIN_CHANGES_FOR_LLM). */

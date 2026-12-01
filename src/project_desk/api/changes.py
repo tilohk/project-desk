@@ -1,4 +1,4 @@
-"""Changes between versions, LLM summaries and LLM usage."""
+"""Changes between versions, AI summaries and local model activity."""
 
 from datetime import datetime
 from typing import Any
@@ -6,13 +6,13 @@ from typing import Any
 from fastapi import APIRouter, Request
 from fastapi.concurrency import run_in_threadpool
 from pydantic import BaseModel
-from sqlalchemy import func, select
+from sqlalchemy import select
 
 from project_desk.api.deps import SessionDep, not_found
 from project_desk.changes.diff import FactValue
 from project_desk.changes.service import ChangeView, LLMSettings, get_changes, summarize_version
 from project_desk.db.models import LLMRun, LLMRunStatus
-from project_desk.llm.runs import spent_today, start_of_local_day
+from project_desk.llm.runs import runs_today
 
 router = APIRouter(tags=["changes"])
 
@@ -51,12 +51,10 @@ class RunOut(BaseModel):
     id: int
     feature: str
     model: str
-    served_model: str
     status: LLMRunStatus
     check_failures: list[str]
     input_tokens: int
     output_tokens: int
-    cost_usd: float | None
     latency_ms: int
     created_at: datetime
 
@@ -64,9 +62,9 @@ class RunOut(BaseModel):
 class UsageOut(BaseModel):
     enabled: bool
     model: str
-    daily_budget_usd: float
-    spent_today_usd: float
     runs_today: int
+    #: Share of today's calls whose output passed the checks and is shown.
+    accepted_today: int
     recent_runs: list[RunOut]
 
 
@@ -111,15 +109,12 @@ async def create_summary(version_id: int, request: Request) -> ChangesOut:
 @router.get("/llm/usage")
 def llm_usage(request: Request, session: SessionDep) -> UsageOut:
     llm = _llm(request)
-    runs_today = session.scalar(
-        select(func.count()).select_from(LLMRun).where(LLMRun.created_at >= start_of_local_day())
-    )
+    today = runs_today(session)
     recent = session.scalars(select(LLMRun).order_by(LLMRun.created_at.desc()).limit(20))
     return UsageOut(
         enabled=llm.client is not None,
         model=llm.model,
-        daily_budget_usd=llm.daily_budget_usd,
-        spent_today_usd=round(spent_today(session), 4),
-        runs_today=runs_today or 0,
+        runs_today=sum(today.values()),
+        accepted_today=today.get(LLMRunStatus.OK, 0),
         recent_runs=[RunOut.model_validate(run, from_attributes=True) for run in recent],
     )

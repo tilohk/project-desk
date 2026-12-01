@@ -201,22 +201,19 @@ class ReleaseTrack(Base):
 class LLMRunStatus(StrEnum):
     OK = "ok"
     FAILED_CHECK = "failed_check"  # answered, but the grounding check rejected it
-    REFUSAL = "refusal"
     TRUNCATED = "truncated"
-    ERROR = "error"  # API, network or parsing error
+    ERROR = "error"  # model server, network or parsing error
 
 
 class LLMRun(Base):
-    """One call to the LLM, kept for cost tracking, debugging and evals (ADR 0006)."""
+    """One call to the local LLM, kept for debugging and evals (ADR 0006, 0007)."""
 
     __tablename__ = "llm_runs"
     __table_args__ = (Index("ix_llm_runs_created", "created_at"),)
 
     id: Mapped[int] = mapped_column(primary_key=True)
     feature: Mapped[str] = mapped_column(String(64))
-    #: The model requested; ``served_model`` differs after a server-side fallback.
     model: Mapped[str] = mapped_column(String(64))
-    served_model: Mapped[str] = mapped_column(String(64))
     prompt_version: Mapped[str] = mapped_column(String(32))
     input_hash: Mapped[str] = mapped_column(String(64))
     input_text: Mapped[str] = mapped_column(Text)
@@ -227,11 +224,7 @@ class LLMRun(Base):
     error: Mapped[str | None] = mapped_column(Text)
     input_tokens: Mapped[int] = mapped_column(default=0)
     output_tokens: Mapped[int] = mapped_column(default=0)
-    cache_read_tokens: Mapped[int] = mapped_column(default=0)
-    cache_write_tokens: Mapped[int] = mapped_column(default=0)
-    cost_usd: Mapped[float | None]
     latency_ms: Mapped[int] = mapped_column(default=0)
-    request_id: Mapped[str | None] = mapped_column(String(64))
     created_at: Mapped[datetime] = mapped_column(default=utc_now)
 
 

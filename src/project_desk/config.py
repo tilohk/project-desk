@@ -4,8 +4,10 @@ import ipaddress
 from pathlib import Path
 from typing import Literal
 
-from pydantic import AliasChoices, Field, SecretStr, field_validator
+from pydantic import Field, field_validator
 from pydantic_settings import BaseSettings, SettingsConfigDict
+
+from project_desk.llm.client import require_loopback_url
 
 
 class Settings(BaseSettings):
@@ -29,17 +31,13 @@ class Settings(BaseSettings):
     #: Scan the roots on start and watch them for changes.
     watch: bool = True
 
-    #: LLM change summaries (ADR 0006). Off until explicitly enabled.
+    #: LLM change summaries with a local model (ADR 0006, 0007). Off until enabled.
     llm_enabled: bool = False
-    llm_model: str = "claude-opus-5-5"
-    llm_effort: Literal["low", "medium", "high"] = "low"
-    #: Spend limit per local day in USD; templates are used once it is reached.
-    llm_daily_budget_usd: float = Field(default=1.0, ge=0)
-    #: Optional. Without it the SDK uses ANTHROPIC_API_KEY or an ``ant auth login`` profile.
-    anthropic_api_key: SecretStr | None = Field(
-        default=None,
-        validation_alias=AliasChoices("PROJECT_DESK_ANTHROPIC_API_KEY", "ANTHROPIC_API_KEY"),
-    )
+    llm_model: str = "qwen3:8b"
+    #: Let reasoning models think before answering (slower).
+    llm_thinking: bool = False
+    #: The local Ollama server. Must be a loopback address: nothing leaves this machine.
+    ollama_url: str = "http://127.0.0.1:11434"
 
     @property
     def database_url(self) -> str:
@@ -64,6 +62,11 @@ class Settings(BaseSettings):
             msg = f"host must be a loopback address, got {value!r}"
             raise ValueError(msg)
         return value
+
+    @field_validator("ollama_url")
+    @classmethod
+    def ollama_must_be_local(cls, value: str) -> str:
+        return require_loopback_url(value)
 
     @field_validator("roots")
     @classmethod

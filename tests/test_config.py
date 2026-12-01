@@ -65,3 +65,24 @@ def test_database_lives_in_the_data_dir(tmp_path: Path) -> None:
     settings = Settings(data_dir=tmp_path)
 
     assert settings.database_url == f"sqlite:///{tmp_path / 'project-desk.db'}"
+
+
+@pytest.mark.parametrize(
+    "url", ["http://127.0.0.1:11434", "http://localhost:11434/", "http://[::1]:11434"]
+)
+def test_local_ollama_urls_are_accepted(url: str) -> None:
+    assert Settings(ollama_url=url).ollama_url == url.rstrip("/")
+
+
+@pytest.mark.parametrize(
+    ("url", "message"),
+    [
+        ("http://192.168.1.10:11434", "must run on this machine"),
+        ("https://api.example.com", "must run on this machine"),
+        ("ftp://127.0.0.1", "not an http"),
+        ("127.0.0.1:11434", "not an http"),
+    ],
+)
+def test_remote_llm_urls_are_rejected(url: str, message: str) -> None:
+    with pytest.raises(ValidationError, match=message):
+        Settings(ollama_url=url)

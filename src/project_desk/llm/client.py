@@ -1,18 +1,22 @@
-"""A narrow interface for structured-output calls, with the Anthropic implementation.
+"""A narrow interface for structured-output calls, implemented with a local Ollama server.
 
-Features depend on ``LLMClient``, not on the SDK, so tests use a fake and the evals can swap
-models. The real client uses structured outputs (JSON schema) and server-side refusal fallbacks.
+Features depend on ``LLMClient``, not on a provider, so tests use a fake and the eval can run
+any model. The app is local-only (docs/adr/0007): the Ollama URL must be a loopback address.
 """
 
+import ipaddress
 import json
 import time
-from dataclasses import dataclass, field
-from typing import Any, Literal, Protocol
+import urllib.error
+import urllib.request
+from dataclasses import dataclass
+from typing import Any, Protocol
+from urllib.parse import urlsplit
 
-import anthropic
-from anthropic.types.beta import BetaOutputConfigParam, BetaUserMessageParam
-
-FALLBACK_BETA = "server-side-fallback-2026-07-01"
+#: Large enough for the biggest diff the summaries accept (150 changes) plus the prompt.
+CONTEXT_TOKENS = 16_384
+#: Keep the model in memory this long after the last call, then free the RAM.
+KEEP_ALIVE = "5m"
 
 
 @dataclass(frozen=True)
@@ -21,95 +25,123 @@ class LLMRequest:
     system: str
     user: str
     schema: dict[str, Any]
-    effort: Literal["low", "medium", "high", "xhigh", "max"] = "low"
-    max_tokens: int = 4000
+    max_tokens: int = 2048
+    #: Let reasoning models think before answering (slower; off by default).
+    thinking: bool = False
 
 
 @dataclass(frozen=True)
 class LLMResponse:
-    #: Parsed JSON output, or ``None`` when there is none (refusal, truncation, error).
+    #: Parsed JSON output, or ``None`` when there is none (truncation, error, invalid JSON).
     data: dict[str, Any] | None
     text: str
-    #: The model that produced the answer (differs from the request after a fallback).
     model: str
+    #: ``"end"`` for a complete answer, ``"max_tokens"`` when cut off.
     stop_reason: str | None
     input_tokens: int = 0
     output_tokens: int = 0
-    cache_read_tokens: int = 0
-    cache_write_tokens: int = 0
     latency_ms: int = 0
-    request_id: str | None = None
     error: str | None = None
-    extra: dict[str, Any] = field(default_factory=dict)
 
 
 class LLMClient(Protocol):
     def complete(self, request: LLMRequest) -> LLMResponse: ...
 
 
-class AnthropicClient:
-    """Calls the Messages API. Credentials resolve as in the SDK: an explicit key, else
-    ``ANTHROPIC_API_KEY``, else a profile from ``ant auth login``."""
+def require_loopback_url(url: str) -> str:
+    """Reject any LLM endpoint that is not on this machine."""
+    parts = urlsplit(url)
+    if parts.scheme not in ("http", "https") or not parts.hostname:
+        msg = f"not an http(s) URL: {url!r}"
+        raise ValueError(msg)
+    host = parts.hostname
+    if host != "localhost":
+        try:
+            loopback = ipaddress.ip_address(host).is_loopback
+        except ValueError:
+            loopback = False
+        if not loopback:
+            msg = f"the LLM must run on this machine (loopback address), got {host!r}"
+            raise ValueError(msg)
+    return url.rstrip("/")
 
-    def __init__(self, api_key: str | None = None, *, timeout: float = 120.0) -> None:
-        self._client = (
-            anthropic.Anthropic(api_key=api_key, timeout=timeout)
-            if api_key
-            else anthropic.Anthropic(timeout=timeout)
-        )
+
+class OllamaClient:
+    """Calls Ollama's ``/api/chat`` with a JSON schema as the output format."""
+
+    def __init__(self, base_url: str = "http://127.0.0.1:11434", *, timeout: float = 300.0) -> None:
+        self._url = require_loopback_url(base_url) + "/api/chat"
+        self._timeout = timeout
 
     def complete(self, request: LLMRequest) -> LLMResponse:
-        output_config: BetaOutputConfigParam = {
-            "effort": request.effort,
-            "format": {"type": "json_schema", "schema": request.schema},
+        body = {
+            "model": request.model,
+            "messages": [
+                {"role": "system", "content": request.system},
+                {"role": "user", "content": request.user},
+            ],
+            "format": request.schema,
+            "stream": False,
+            "think": request.thinking,
+            "keep_alive": KEEP_ALIVE,
+            "options": {
+                "temperature": 0,
+                "num_ctx": CONTEXT_TOKENS,
+                "num_predict": request.max_tokens,
+            },
         }
-        user_message: BetaUserMessageParam = {"role": "user", "content": request.user}
+        http_request = urllib.request.Request(  # noqa: S310 (URL checked to be loopback http)
+            self._url,
+            data=json.dumps(body).encode(),
+            headers={"Content-Type": "application/json"},
+            method="POST",
+        )
         started = time.monotonic()
         try:
-            message = self._client.beta.messages.create(
-                model=request.model,
-                max_tokens=request.max_tokens,
-                system=request.system,
-                messages=[user_message],
-                output_config=output_config,
-                betas=[FALLBACK_BETA],
-                fallbacks="default",
-            )
-        except anthropic.APIError as api_error:
-            return LLMResponse(
-                data=None,
-                text="",
-                model=request.model,
-                stop_reason=None,
-                latency_ms=_elapsed(started),
-                error=f"{type(api_error).__name__}: {api_error}",
-            )
+            with urllib.request.urlopen(http_request, timeout=self._timeout) as response:  # noqa: S310
+                payload = json.loads(response.read())
+        except urllib.error.HTTPError as error:
+            detail = error.read().decode(errors="replace")[:300]
+            return self._failed(request, started, f"HTTP {error.code}: {detail}")
+        except (urllib.error.URLError, TimeoutError, OSError) as error:
+            reason = getattr(error, "reason", error)
+            return self._failed(request, started, f"Ollama not reachable: {reason}")
+        except json.JSONDecodeError as error:
+            return self._failed(request, started, f"invalid response from Ollama: {error}")
 
-        text = "".join(block.text for block in message.content if block.type == "text")
+        text = str(payload.get("message", {}).get("content", ""))
+        stop_reason = "max_tokens" if payload.get("done_reason") == "length" else "end"
         data: dict[str, Any] | None = None
-        error: str | None = None
-        if message.stop_reason not in ("refusal", "max_tokens"):
+        error_text: str | None = None
+        if stop_reason == "end":
             try:
                 parsed = json.loads(text)
             except json.JSONDecodeError as exc:
-                error = f"invalid JSON: {exc}"
+                error_text = f"invalid JSON: {exc}"
             else:
                 if isinstance(parsed, dict):
                     data = parsed
                 else:
-                    error = "JSON output is not an object"
-        usage = message.usage
+                    error_text = "JSON output is not an object"
         return LLMResponse(
             data=data,
             text=text,
-            model=message.model,
-            stop_reason=message.stop_reason,
-            input_tokens=usage.input_tokens,
-            output_tokens=usage.output_tokens,
-            cache_read_tokens=usage.cache_read_input_tokens or 0,
-            cache_write_tokens=usage.cache_creation_input_tokens or 0,
+            model=str(payload.get("model", request.model)),
+            stop_reason=stop_reason,
+            input_tokens=int(payload.get("prompt_eval_count", 0)),
+            output_tokens=int(payload.get("eval_count", 0)),
             latency_ms=_elapsed(started),
-            request_id=message._request_id,  # public despite the underscore (SDK docs)
+            error=error_text,
+        )
+
+    @staticmethod
+    def _failed(request: LLMRequest, started: float, error: str) -> LLMResponse:
+        return LLMResponse(
+            data=None,
+            text="",
+            model=request.model,
+            stop_reason=None,
+            latency_ms=_elapsed(started),
             error=error,
         )
 

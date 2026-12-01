@@ -11,8 +11,8 @@ Responder = Callable[[LLMRequest], LLMResponse]
 def answer(
     data: dict[str, Any] | None,
     *,
-    model: str = "claude-opus-5-5",
-    stop_reason: str = "end_turn",
+    model: str = "qwen3:8b",
+    stop_reason: str | None = "end",
     error: str | None = None,
     input_tokens: int = 1000,
     output_tokens: int = 200,
@@ -25,7 +25,6 @@ def answer(
         input_tokens=input_tokens,
         output_tokens=output_tokens,
         latency_ms=1234,
-        request_id="req_test",
         error=error,
     )
 

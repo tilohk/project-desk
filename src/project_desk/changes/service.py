@@ -26,7 +26,7 @@ from project_desk.changes.template import template_summary
 from project_desk.db.models import ChangeSummary, LLMRunStatus, Project, ProjectVersion
 from project_desk.db.session import transaction
 from project_desk.llm.client import LLMClient
-from project_desk.llm.runs import budget_allows, record_run
+from project_desk.llm.runs import record_run
 
 logger = logging.getLogger(__name__)
 
@@ -35,8 +35,7 @@ logger = logging.getLogger(__name__)
 class LLMSettings:
     client: LLMClient | None
     model: str
-    effort: str
-    daily_budget_usd: float
+    thinking: bool = False
 
 
 @dataclass
@@ -129,25 +128,17 @@ def get_changes(factory: sessionmaker[Session], version_id: int, model: str) -> 
 def summarize_version(
     factory: sessionmaker[Session], version_id: int, llm: LLMSettings
 ) -> ChangeView | None:
-    """Create (or return the stored) LLM summary for a version, within budget."""
+    """Create (or return the stored) LLM summary for a version."""
     view = get_changes(factory, version_id, llm.model)
     if view is None or view.summary is not None or view.previous_version_id is None:
         return view
 
     with factory() as session:
         loaded = _load(session, version_id, llm.model)
-        allowed = llm.client is not None and budget_allows(session, llm.model, llm.daily_budget_usd)
     assert loaded is not None  # noqa: S101 (exists: get_changes found it)
-    if llm.client is not None and not allowed:
-        view.reasons = ["daily budget reached or unknown model price"]
-        return view
 
     result = summarize(
-        loaded.changes,
-        loaded.context,
-        llm.client if allowed else None,
-        model=llm.model,
-        effort=llm.effort,
+        loaded.changes, loaded.context, llm.client, model=llm.model, thinking=llm.thinking
     )
     _store(factory, view, result, llm.model)
     return view
@@ -189,8 +180,6 @@ def _status(result: SummaryResult) -> LLMRunStatus:
     if result.source == "llm":
         return LLMRunStatus.OK
     reasons = result.reasons
-    if reasons == ["refusal"]:
-        return LLMRunStatus.REFUSAL
     if reasons == ["truncated"]:
         return LLMRunStatus.TRUNCATED
     if any(r.startswith(("error:", "no output", "schema:")) for r in reasons):

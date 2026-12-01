@@ -17,7 +17,7 @@ from project_desk.changes.service import LLMSettings, SummaryWorker
 from project_desk.config import Settings
 from project_desk.db.session import create_db_engine, make_session_factory, migrate
 from project_desk.importer import Importer
-from project_desk.llm.client import AnthropicClient, LLMClient
+from project_desk.llm.client import LLMClient, OllamaClient
 from project_desk.watcher import SetWatcher
 
 logger = logging.getLogger(__name__)
@@ -43,7 +43,7 @@ def create_app(
 ) -> FastAPI:
     """Build the API application, plus the web UI when it has been built.
 
-    ``llm_client`` replaces the Anthropic client (tests); it is only used when LLM summaries
+    ``llm_client`` replaces the Ollama client (tests); it is only used when LLM summaries
     are enabled in the settings.
     """
     settings = settings or Settings()
@@ -113,16 +113,6 @@ def create_app(
 def _llm_settings(settings: Settings, override: LLMClient | None) -> LLMSettings:
     client: LLMClient | None = None
     if settings.llm_enabled:
-        key = settings.anthropic_api_key
-        client = override or AnthropicClient(None if key is None else key.get_secret_value())
-        logger.info(
-            "LLM summaries on (%s, budget $%.2f/day)",
-            settings.llm_model,
-            settings.llm_daily_budget_usd,
-        )
-    return LLMSettings(
-        client=client,
-        model=settings.llm_model,
-        effort=settings.llm_effort,
-        daily_budget_usd=settings.llm_daily_budget_usd,
-    )
+        client = override or OllamaClient(settings.ollama_url)
+        logger.info("AI summaries on (local model %s)", settings.llm_model)
+    return LLMSettings(client=client, model=settings.llm_model, thinking=settings.llm_thinking)

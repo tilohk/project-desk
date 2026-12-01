@@ -12,7 +12,7 @@ Status: draft from phase 0. Updated whenever a feature adds an input, an output 
 | Track, clip, device and sample names inside `.als` | **Untrusted** | Free text that ends up near prompts |
 | Notes I write | Mostly trusted | Still treated as data in prompts |
 | Recording inbox (WAV + JSON sidecar) | **Untrusted** | Any local process can write files there |
-| LLM API (Claude) | External service | Receives derived data only |
+| Local LLM (Ollama) | Local service | Runs on this machine; reached only through a loopback URL (ADR 0007) |
 | LLM output | **Untrusted** | Validated and grounded before use |
 | Third-party packages and CI actions | Supply chain risk | |
 
@@ -28,10 +28,11 @@ Status: draft from phase 0. Updated whenever a feature adds an input, an output 
 | T6 | Suppressed issues leaking into reports | Recommendations | Suppression filter in code before the LLM call; tests check suppressed issues never appear | Phase 6 |
 | T7 | Tampered or broken inbox files | Inbox | JSON schema validation, reject unknown major versions, check WAV matches sidecar, size limits, only read files after the `.partial` rename | Phase 5 |
 | T8 | Leaking the API key | Config, git | `.env` git-ignored, Keychain later, gitleaks in pre-commit and CI | Done (phase 0) |
-| T9 | Leaking unreleased music or private data | Repo, LLM API | Audio and `.als` git-ignored; only the change list (names and numbers) is sent to the LLM API, never snapshots or audio; eval cases from my library stay in a git-ignored file | Partly (phases 0, 2); rest in 5 |
+| T9 | Leaking unreleased music or private data | Repo, LLM | Audio and `.als` git-ignored; the LLM runs locally and its URL must be loopback, so no project data leaves the machine; eval cases from my library stay in a git-ignored file | Done for phases 0–2; recordings in 5 |
 | T10 | Malicious or vulnerable dependency, typosquatting | Build | Locked dependencies, `pip-audit` in CI, Dependabot, actions pinned to SHAs, rule to verify new package names | Done (phase 0) |
 | T11 | DNS rebinding: a malicious domain resolving to 127.0.0.1 reads the API from my browser | API | Host header must be a loopback name, otherwise 403 | Done (phase 1) |
 | T14 | Drive-by requests: any open website sends writes to http://127.0.0.1:8765 (CSRF) | API | Writes with a foreign Origin are refused; write bodies must be JSON, which a plain form cannot send without a CORS preflight; the API sends no CORS headers | Done (phase 1) |
 | T15 | Other local programs calling the API | API | Accepted for now: any local program can already read my files directly. A local token is added when separate clients (MCP server) exist | Phase 8 |
+| T16 | Malicious model weights or a compromised local model server | LLM | Ollama installed from Homebrew and models from its registry; output is untrusted anyway (schema, grounding check, rendered as text) | Accepted |
 | T12 | MCP server used to read or change data | MCP | Read-only tools, localhost only, local token (T15) | Phase 8 |
-| T13 | Unbounded LLM cost | LLM features | Off by default; templates below 4 changes; LLM only for new saves (history on request); stored summaries are reused; daily budget checked before every call; unknown model prices refused; every call logged with cost | Done (phase 2) |
+| T13 | Unbounded LLM cost or load | LLM features | No cloud LLM, so no cost (ADR 0007). Load on the Mac: off by default, templates below 4 changes, only new saves are summarized automatically, stored summaries are reused, Ollama unloads the model after 5 minutes idle | Done (phase 2) |

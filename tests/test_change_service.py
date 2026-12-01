@@ -44,10 +44,8 @@ def versions(session_factory: sessionmaker[Session], music_root: Path) -> list[i
         return list(session.scalars(select(ProjectVersion.id).order_by(ProjectVersion.saved_at)))
 
 
-def llm(client: FakeLLM | None, budget: float = 1.0) -> LLMSettings:
-    return LLMSettings(
-        client=client, model="claude-opus-5-5", effort="low", daily_budget_usd=budget
-    )
+def llm(client: FakeLLM | None) -> LLMSettings:
+    return LLMSettings(client=client, model="qwen3:8b")
 
 
 def runs(factory: sessionmaker[Session]) -> list[LLMRun]:
@@ -58,7 +56,7 @@ def runs(factory: sessionmaker[Session]) -> list[LLMRun]:
 def test_first_version_has_no_changes(
     session_factory: sessionmaker[Session], versions: list[int]
 ) -> None:
-    view = get_changes(session_factory, versions[0], "claude-opus-5-5")
+    view = get_changes(session_factory, versions[0], "qwen3:8b")
 
     assert view is not None
     assert (view.previous_version_id, view.changes, view.template) == (None, [], [])
@@ -67,7 +65,7 @@ def test_first_version_has_no_changes(
 def test_changes_and_template_are_computed_on_request(
     session_factory: sessionmaker[Session], versions: list[int]
 ) -> None:
-    view = get_changes(session_factory, versions[1], "claude-opus-5-5")
+    view = get_changes(session_factory, versions[1], "qwen3:8b")
 
     assert view is not None
     assert view.previous_version_id == versions[0]
@@ -101,7 +99,7 @@ def test_summary_is_created_stored_and_reused(
         "change_summary",
         "summary-v1",
     )
-    assert run.cost_usd == pytest.approx(0.008)
+    assert (run.input_tokens, run.output_tokens, run.latency_ms) == (1000, 200, 1234)
     assert "'Bass'" not in run.input_text  # input is JSON, not template text
     assert '"name": "song"' in run.input_text
 
@@ -150,9 +148,8 @@ def test_rejected_output_is_logged_but_not_stored(
 @pytest.mark.parametrize(
     ("response", "status"),
     [
-        (answer(None, stop_reason="refusal"), LLMRunStatus.REFUSAL),
         (answer(None, stop_reason="max_tokens"), LLMRunStatus.TRUNCATED),
-        (answer(None, error="RateLimitError: slow down"), LLMRunStatus.ERROR),
+        (answer(None, error="Ollama not reachable: refused", stop_reason=None), LLMRunStatus.ERROR),
     ],
 )
 def test_failed_calls_are_logged_with_their_status(
@@ -164,16 +161,6 @@ def test_failed_calls_are_logged_with_their_status(
     summarize_version(session_factory, versions[1], llm(FakeLLM(response)))
 
     assert [run.status for run in runs(session_factory)] == [status]
-
-
-def test_budget_stops_calls(session_factory: sessionmaker[Session], versions: list[int]) -> None:
-    fake = FakeLLM(covering_answer)
-
-    view = summarize_version(session_factory, versions[1], llm(fake, budget=0.0))
-
-    assert view is not None
-    assert view.reasons == ["daily budget reached or unknown model price"]
-    assert fake.requests == []
 
 
 def test_worker_summarizes_new_saves_in_the_background(
@@ -256,7 +243,7 @@ def test_api_changes_summary_and_usage(
 
     # Asking again returns the stored summary instead of a second paid call.
     requested = client.post(f"/api/versions/{newest['id']}/summary").json()
-    assert requested["summary"]["model"] == "claude-opus-5-5"
+    assert requested["summary"]["model"] == "qwen3:8b"
     assert len(fake.requests) == 1
 
     versions = client.get(f"/api/projects/{project_id}/versions").json()
@@ -265,8 +252,7 @@ def test_api_changes_summary_and_usage(
 
     usage = client.get("/api/llm/usage").json()
     assert usage["enabled"] is True
-    assert usage["runs_today"] == 1
-    assert usage["spent_today_usd"] == pytest.approx(0.008)
+    assert (usage["runs_today"], usage["accepted_today"]) == (1, 1)
     assert usage["recent_runs"][0]["status"] == "ok"
 
     assert client.get("/api/versions/999/changes").status_code == 404
@@ -278,9 +264,8 @@ def test_api_reports_llm_disabled(client: TestClient) -> None:
 
     assert usage == {
         "enabled": False,
-        "model": "claude-opus-5-5",
-        "daily_budget_usd": 1.0,
-        "spent_today_usd": 0.0,
+        "model": "qwen3:8b",
         "runs_today": 0,
+        "accepted_today": 0,
         "recent_runs": [],
     }

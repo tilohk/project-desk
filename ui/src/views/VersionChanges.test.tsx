@@ -29,7 +29,7 @@ describe('VersionChanges', () => {
     const summary = {
       headline: 'Four new tracks',
       points: [{ text: 'Added tracks a to d.', change_ids: ['c1', 'c2', 'c3', 'c4'] }],
-      model: 'claude-opus-5-5',
+      model: 'qwen3:8b',
       created_at: '2026-12-01T20:00:00Z',
     }
     vi.stubGlobal('fetch', vi.fn(() => respond({ ...base, summary })))
@@ -38,7 +38,7 @@ describe('VersionChanges', () => {
 
     expect(await screen.findByText('Four new tracks')).toBeTruthy()
     expect(screen.getByText('AI').getAttribute('title')).toBe(
-      'Written by claude-opus-5-5 from the change list',
+      'Written on this Mac by qwen3:8b from the change list',
     )
     expect(screen.getByText('All 4 changes')).toBeTruthy()
     expect(screen.queryByRole('button', { name: 'Summarize with AI' })).toBeNull()

@@ -17,7 +17,7 @@ The project has two goals:
 | **The model only gets facts** | Every LLM input is built from parsed or measured data. Every claim in the output must point back to a fact, and this is checked automatically. |
 | **The human decides** | AI suggests tags and explains problems. I confirm, correct, or mark something as an artistic choice. |
 | **No AI in creative decisions** | Reports describe technical measurements and differences from my own references, never "this would sound better if…". |
-| **Local-first and private** | Unreleased music and audio never leave the machine. Only metadata, differences and numbers go to the LLM API. |
+| **Local-first and private** | Unreleased music, audio and project data never leave the machine; the LLM runs locally too (ADR 0007). |
 | **Measured, not assumed** | Every AI feature has a test set and a score before it counts as done. |
 
 ## 2. Scope
@@ -85,7 +85,7 @@ The project has two goals:
 | Database | SQLite (SQLAlchemy + Alembic migrations) | Local, single user, zero setup. Can move to Postgres later. |
 | Audio analysis | `numpy`, `scipy`, `soundfile`, `pyloudnorm`, `librosa` | Standard, well-tested |
 | XML parsing | `defusedxml` with size limits | Safe parsing of untrusted files |
-| LLM | Claude through the Anthropic Python SDK; model chosen per feature based on eval results | Structured output, tool use, MCP |
+| LLM | Local models in Ollama (ADR 0007); model chosen by eval results | Free, private, structured output via JSON schema |
 | Web UI | React + TypeScript (Vite) | Common in job postings; kept simple |
 | Observability | Langfuse (self-hosted) or OpenTelemetry | Traces, cost, latency per LLM call |
 | Quality | `ruff`, `mypy --strict`, `pytest`, pre-commit, GitHub Actions | |
@@ -271,7 +271,7 @@ Each phase ends with something working and a short write-up.
 |---|---|---|
 | **0. Foundation** ✅ | Repo, `uv`, lint, type checks, tests, pre-commit, CI, `CLAUDE.md`, decision record template, first threat model draft | CI is green on an empty app; first decision records written |
 | **1. Project registry** ✅ | Watcher, safe `.als` parser, version store, database, API, minimal UI; notes, tags, releases | My real Ableton folder shows up correctly with metadata; parser fuzz tests pass (done: 77 sets, 504 versions, 0 failures) |
-| **2. Change summaries** | Structural diff, template summaries, LLM summaries with grounding check, tracing | Test set in place, pass rate measured, fallback works |
+| **2. Change summaries** ✅ | Structural diff, template summaries, LLM summaries with grounding check, tracing | Test set in place, pass rate measured, fallback works |
 | **3. Project checks** | Rule engine and first rules, shared Issue model | Each rule tested; issues visible in the UI |
 | **4. Recording (audio_monitor)** | Record button, writer thread, WAV + sidecar, self-test, schema in this repo | A take of a real session arrives in the inbox with valid JSON; no audio dropouts at normal load |
 | **5. Audio analysis** | Inbox watcher, matching to projects, analysis, synthetic test files, references, trends | All synthetic problems detected correctly |

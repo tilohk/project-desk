@@ -2,7 +2,7 @@
 
 Metrics (per case and rep):
 
-* ``produced``  - the model returned schema-valid output (no refusal, truncation or error)
+* ``produced``  - the model returned schema-valid output (no truncation or error)
 * ``grounded``  - the full production check passed, i.e. the summary would be shown
 * ``coverage``  - share of change ids referenced (0-1)
 * ``numbers``   - no number outside the referenced facts

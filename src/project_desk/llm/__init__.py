@@ -1,1 +1,1 @@
-"""Calling Claude: a small client interface, pricing, run logging and the daily budget."""
+"""Calling the local model: a small client interface (Ollama) and run logging."""

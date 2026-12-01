@@ -138,7 +138,7 @@ class SummaryResult:
 
 
 def build_request(
-    changes: list[Change], context: SetContext, *, model: str, effort: str = "low"
+    changes: list[Change], context: SetContext, *, model: str, thinking: bool = False
 ) -> LLMRequest:
     payload = {
         "set": {
@@ -157,7 +157,9 @@ def build_request(
         system=SYSTEM_PROMPT,
         user=user,
         schema=OUTPUT_SCHEMA,
-        effort=effort,  # type: ignore[arg-type]
+        # Thinking tokens count toward the output limit.
+        max_tokens=8192 if thinking else 2048,
+        thinking=thinking,
     )
 
 
@@ -177,7 +179,7 @@ def summarize(
     client: LLMClient | None,
     *,
     model: str,
-    effort: str = "low",
+    thinking: bool = False,
 ) -> SummaryResult:
     """Summarize with the LLM when it is worth it and the output passes the checks."""
     if client is None:
@@ -187,7 +189,7 @@ def summarize(
     if len(changes) > MAX_CHANGES_FOR_LLM:
         return template_result(changes, [f"more than {MAX_CHANGES_FOR_LLM} changes"])
 
-    request = build_request(changes, context, model=model, effort=effort)
+    request = build_request(changes, context, model=model, thinking=thinking)
     response = client.complete(request)
     failures = response_failures(response, changes)
     if failures:
@@ -207,8 +209,6 @@ def summarize(
 def response_failures(response: LLMResponse, changes: list[Change]) -> list[str]:
     if response.error is not None:
         return [f"error: {response.error}"]
-    if response.stop_reason == "refusal":
-        return ["refusal"]
     if response.stop_reason == "max_tokens":
         return ["truncated"]
     if response.data is None:
