@@ -226,3 +226,26 @@ def test_ungrounded_output_falls_back_with_the_failures() -> None:
 
     assert result.source == "template"
     assert result.reasons == ["point 1 has a number not in its changes: 130"]
+
+
+def test_blocked_words_inside_names_are_allowed() -> None:
+    changes = [
+        Change(
+            id="c1",
+            kind=ChangeKind.TRACK_ADDED,
+            track="Better Days",
+            facts={"track_kind": "audio", "devices": []},
+        ),
+        Change(
+            id="c2", kind=ChangeKind.LOCATOR_ADDED, facts={"name": "great drop", "time_beats": 64.0}
+        ),
+    ]
+    ok = output(
+        "Added 'Better Days'",
+        [("Added track 'Better Days' and locator 'great drop' at beat 64.", ["c1", "c2"])],
+        headline_ids=["c1"],
+    )
+    judging = output("x", [("Added 'Better Days', which sounds great.", ["c1", "c2"])])
+
+    assert check_summary(ok, changes) == []
+    assert check_summary(judging, changes) == ["point 1 uses evaluative words ['great', 'sounds']"]

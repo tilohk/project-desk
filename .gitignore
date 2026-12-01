@@ -36,3 +36,9 @@ dist/
 node_modules/
 ui/dist/
 *.tsbuildinfo
+
+# Eval: private cases from my library and bulky outputs
+/evals/change_summaries/cases/local.json
+/.claude/hillclimb/**/traces/
+/.claude/hillclimb/**/report.html
+/.claude/hillclimb/**/state.json

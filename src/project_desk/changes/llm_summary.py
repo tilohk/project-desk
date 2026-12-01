@@ -245,7 +245,8 @@ def check_summary(output: SummaryOutput, changes: list[Change]) -> list[str]:
         for number in _numbers(point.text):
             if not any(math.isclose(number, a, abs_tol=0.051) for a in allowed):
                 failures.append(f"{label} has a number not in its changes: {_fmt(number)}")
-        blocked = sorted({m.lower() for m in _BLOCKED.findall(point.text)})
+        # Names are quoted as given, so a track called "Better Days" is not a judgment.
+        blocked = sorted({m.lower() for m in _BLOCKED.findall(strip_names(point.text, known))})
         if blocked:
             failures.append(f"{label} uses evaluative words {blocked}")
 
@@ -253,6 +254,28 @@ def check_summary(output: SummaryOutput, changes: list[Change]) -> list[str]:
     if missing:
         failures.append(f"changes not covered: {missing}")
     return failures
+
+
+def names_in(changes: list[Change]) -> list[str]:
+    """Every user-provided name in these changes (track, device, sample, locator names)."""
+    names: list[str] = []
+    for change in changes:
+        if change.track:
+            names.append(change.track)
+        for value in change.facts.values():
+            if isinstance(value, str):
+                names.append(value)
+            elif isinstance(value, list):
+                names.extend(value)
+    return names
+
+
+def strip_names(text: str, changes: list[Change]) -> str:
+    """Remove names from text, longest first, so checks only see the model's own words."""
+    for name in sorted(set(names_in(changes)), key=len, reverse=True):
+        if name:
+            text = re.sub(re.escape(name), " ", text, flags=re.IGNORECASE)
+    return text
 
 
 def _numbers(text: str) -> list[float]:
