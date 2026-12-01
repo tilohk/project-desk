@@ -1,6 +1,7 @@
 """Application settings, read from environment variables and an optional .env file."""
 
 import ipaddress
+from pathlib import Path
 from typing import Literal
 
 from pydantic import Field, field_validator
@@ -20,10 +21,22 @@ class Settings(BaseSettings):
     port: int = Field(default=8765, ge=1024, le=65535)
     log_level: Literal["debug", "info", "warning", "error"] = "info"
 
+    #: Folders that contain Live Sets, e.g. ``["/Users/me/Music/Projects"]`` (a JSON list in the
+    #: environment). Only sets inside these folders are registered.
+    roots: list[Path] = Field(default_factory=list)
+    #: Where the database lives. Never inside the repository.
+    data_dir: Path = Path.home() / "Library" / "Application Support" / "project-desk"
+    #: Scan the roots on start and watch them for changes.
+    watch: bool = True
+
+    @property
+    def database_url(self) -> str:
+        return f"sqlite:///{self.data_dir / 'project-desk.db'}"
+
     @field_validator("host")
     @classmethod
     def host_must_be_loopback(cls, value: str) -> str:
-        """The platform is local-only (see docs/adr/0002-local-first.md).
+        """The platform is local-only (see docs/adr/0002-local-first-single-user.md).
 
         Binding to anything but a loopback address would expose unreleased project data
         to the network, so it is rejected instead of being a silent configuration risk.
@@ -39,3 +52,13 @@ class Settings(BaseSettings):
             msg = f"host must be a loopback address, got {value!r}"
             raise ValueError(msg)
         return value
+
+    @field_validator("roots")
+    @classmethod
+    def roots_must_be_absolute(cls, value: list[Path]) -> list[Path]:
+        expanded = [root.expanduser() for root in value]
+        for root in expanded:
+            if not root.is_absolute():
+                msg = f"root folders must be absolute paths, got {str(root)!r}"
+                raise ValueError(msg)
+        return expanded

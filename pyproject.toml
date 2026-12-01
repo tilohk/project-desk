@@ -46,10 +46,12 @@ select = [
     "E", "W", "F", "I", "B", "UP", "SIM", "C4", "RUF",
     "S",    # bandit security rules
     "N", "PT", "RET", "PTH", "TID", "ARG", "ERA",
+    "DTZ",  # timezone-aware datetimes only
 ]
 
 [tool.ruff.lint.per-file-ignores]
 "tests/**" = ["S101"]  # assert is how pytest works
+"src/project_desk/db/migrations/versions/**" = ["E501"]  # generated migrations
 
 [tool.ruff.lint.flake8-tidy-imports]
 ban-relative-imports = "all"
