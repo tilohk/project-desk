@@ -21,6 +21,7 @@ from typing import Any, Literal
 from evals.change_summaries.cases import Case, load_cases
 from evals.change_summaries.grade import METRICS, grade
 from project_desk.changes.llm_summary import PROMPT_VERSION, build_request
+from project_desk.config import Settings
 from project_desk.llm.client import AnthropicClient, LLMClient, LLMResponse
 from project_desk.llm.pricing import cost_usd
 
@@ -194,9 +195,12 @@ def main() -> None:
     if not args.confirm:
         print("Dry run. Add --confirm to make the calls.")
         return
+    # Same credentials as the app: PROJECT_DESK_ANTHROPIC_API_KEY in .env, else the SDK's own
+    # resolution (ANTHROPIC_API_KEY or an `ant auth login` profile).
+    key = Settings().anthropic_api_key
     results = run_eval(
         cases,
-        AnthropicClient(),
+        AnthropicClient(None if key is None else key.get_secret_value()),
         out_dir=out_dir,
         model=args.model,
         effort=args.effort,
