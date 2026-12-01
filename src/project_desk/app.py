@@ -1,11 +1,25 @@
 """FastAPI application factory."""
 
+import logging
+from collections.abc import AsyncIterator
+from contextlib import asynccontextmanager
 from typing import Literal
 
-from fastapi import FastAPI
+from fastapi import APIRouter, FastAPI
 from pydantic import BaseModel
 
 from project_desk import __version__
+from project_desk.api import notes, projects, releases, tags
+from project_desk.api.security import LocalRequestGuard, allowed_origins_for
+from project_desk.config import Settings
+from project_desk.db.session import create_db_engine, make_session_factory, migrate
+from project_desk.importer import Importer
+from project_desk.watcher import SetWatcher
+
+logger = logging.getLogger(__name__)
+
+#: The Vite dev server, which proxies API calls during UI development.
+DEV_UI_ORIGINS = ("http://localhost:5173", "http://127.0.0.1:5173")
 
 
 class Health(BaseModel):
@@ -15,18 +29,50 @@ class Health(BaseModel):
     version: str
 
 
-def create_app() -> FastAPI:
+def create_app(settings: Settings | None = None) -> FastAPI:
     """Build the API application."""
+    settings = settings or Settings()
+
+    @asynccontextmanager
+    async def lifespan(app: FastAPI) -> AsyncIterator[None]:
+        settings.data_dir.mkdir(parents=True, exist_ok=True, mode=0o700)
+        engine = create_db_engine(settings.database_url)
+        migrate(engine)
+        session_factory = make_session_factory(engine)
+        importer = Importer(session_factory, settings.roots)
+        app.state.session_factory = session_factory
+        app.state.importer = importer
+        watcher = None
+        if settings.watch and settings.roots:
+            watcher = SetWatcher(importer, settings.roots)
+            watcher.start()
+        try:
+            yield
+        finally:
+            if watcher is not None:
+                watcher.stop()
+            engine.dispose()
+
     app = FastAPI(
         title="Project desk",
         version=__version__,
         # Interactive docs are useful locally; the API is never reachable from outside.
         docs_url="/docs",
         redoc_url=None,
+        lifespan=lifespan,
+    )
+    app.add_middleware(
+        LocalRequestGuard,
+        allowed_origins=allowed_origins_for(settings.port, DEV_UI_ORIGINS),
     )
 
     @app.get("/health")
     def health() -> Health:
         return Health(status="ok", version=__version__)
+
+    api = APIRouter(prefix="/api")
+    for module in (projects, notes, tags, releases):
+        api.include_router(module.router)
+    app.include_router(api)
 
     return app

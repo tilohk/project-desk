@@ -21,8 +21,8 @@ Status: draft from phase 0. Updated whenever a feature adds an input, an output 
 | # | Threat | Affected | Mitigation | Status |
 |---|---|---|---|---|
 | T1 | Exposing the API on the network | API | Loopback-only binding enforced in `config.py`, with tests | Done (phase 0) |
-| T2 | Malicious `.als` (zip bomb, XML entity attacks, huge files) | Parser | Size limit while decompressing, `defusedxml`, parse timeout, fuzz tests | Phase 1 |
-| T3 | Path traversal or symlinks out of watched folders | Watcher, inbox | Resolve paths, reject anything outside the configured roots, ignore symlinks pointing outside | Phase 1, 5 |
+| T2 | Malicious `.als` (zip bomb, XML entity attacks, huge files) | Parser | Size limits checked while decompressing, `defusedxml`, unknown encodings rejected, property-based fuzz tests. The size limits bound parsing time, so no separate timeout (ADR 0005) | Done (phase 1) |
+| T3 | Path traversal or symlinks out of watched folders | Watcher, inbox | Paths are resolved and must lie inside a configured root; symlinks and hidden files are rejected (tests cover `..`, symlinked files and symlinked folders) | Done for the watcher (phase 1); inbox in phase 5 |
 | T4 | Prompt injection through names, notes or sidecar data | LLM features | Data clearly separated in prompts, length limits, structured output only, grounding check, injection cases in eval sets | Phase 2, 6 |
 | T5 | Trusting LLM output | UI, reports | Schema validation, grounding check, rendered as text (never as HTML), fallback on failure | Phase 2, 6 |
 | T6 | Suppressed issues leaking into reports | Recommendations | Suppression filter in code before the LLM call; tests check suppressed issues never appear | Phase 6 |
@@ -30,6 +30,8 @@ Status: draft from phase 0. Updated whenever a feature adds an input, an output 
 | T8 | Leaking the API key | Config, git | `.env` git-ignored, Keychain later, gitleaks in pre-commit and CI | Done (phase 0) |
 | T9 | Leaking unreleased music or private data | Repo, LLM API | Audio and `.als` git-ignored; only derived data sent to the LLM API; recordings deleted or compressed after analysis | Partly (phase 0); rest in 5 |
 | T10 | Malicious or vulnerable dependency, typosquatting | Build | Locked dependencies, `pip-audit` in CI, Dependabot, actions pinned to SHAs, rule to verify new package names | Done (phase 0) |
-| T11 | Other local apps calling the API | API | Local API token, CORS limited to the UI | Phase 1 |
-| T12 | MCP server used to read or change data | MCP | Read-only tools, localhost only | Phase 8 |
+| T11 | DNS rebinding: a malicious domain resolving to 127.0.0.1 reads the API from my browser | API | Host header must be a loopback name, otherwise 403 | Done (phase 1) |
+| T14 | Drive-by requests: any open website sends writes to http://127.0.0.1:8765 (CSRF) | API | Writes with a foreign Origin are refused; write bodies must be JSON, which a plain form cannot send without a CORS preflight; the API sends no CORS headers | Done (phase 1) |
+| T15 | Other local programs calling the API | API | Accepted for now: any local program can already read my files directly. A local token is added when separate clients (MCP server) exist | Phase 8 |
+| T12 | MCP server used to read or change data | MCP | Read-only tools, localhost only, local token (T15) | Phase 8 |
 | T13 | Unbounded LLM cost | LLM features | Templates for small changes, daily cost limit with fallback | Phase 2 |
