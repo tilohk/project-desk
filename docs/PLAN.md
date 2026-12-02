@@ -126,11 +126,11 @@ The project has two goals:
 
 ### 6.4 Project checks (from the `.als` file)
 
-Each rule is a small function with an ID, a severity and its own unit test. First set of rules:
-- Missing samples, sample rate mismatch
-- Master gain above 0 dB, no limiter or clipper on the master
-- Extreme track gain, tracks that are muted or unused
-- Heavy plugins that aren't frozen (if this can be read reliably)
+Each rule is a small function with an ID, a severity and its own unit test (ADR 0009). Rules in phase 3:
+- Missing samples (error)
+- Main fader above 0 dB; no limiter, clipper or maximizer on the main track (only for projects in mixing or done)
+- Track fader above +1 dB; track nearly silent (below −40 dB with clips); tracks switched off; tracks without clips (info)
+- Not possible from the file: sample rate mismatch (an audio device setting; phase 5) and unfrozen heavy plugins (CPU load is not stored)
 
 Checks create the same **Issue** objects as audio analysis, so they share the same suppression rules and report.
 
@@ -271,7 +271,7 @@ Each phase ends with something working and a short write-up.
 | **0. Foundation** ✅ | Repo, `uv`, lint, type checks, tests, pre-commit, CI, `CLAUDE.md`, decision record template, first threat model draft | CI is green on an empty app; first decision records written |
 | **1. Project registry** ✅ | Watcher, safe `.als` parser, version store, database, API, minimal UI; notes, tags, releases | My real Ableton folder shows up correctly with metadata; parser fuzz tests pass (done: 77 sets, 504 versions, 0 failures) |
 | **2. Change summaries** ✅ | Structural diff, grouped sentences in code. LLM summaries were built and evaluated, then removed (ADR 0008) | Every version shows what changed; eval decided the LLM's role |
-| **3. Project checks** | Rule engine and first rules, shared Issue model | Each rule tested; issues visible in the UI |
+| **3. Project checks** ✅ | Rule engine and first rules, shared Issue model | Each rule tested; issues visible in the UI |
 | **4. Recording (audio_monitor)** | Record button, writer thread, WAV + sidecar, self-test, schema in this repo | A take of a real session arrives in the inbox with valid JSON; no audio dropouts at normal load |
 | **5. Audio analysis** | Inbox watcher, matching to projects, analysis, synthetic test files, references, trends | All synthetic problems detected correctly |
 | **6. Recommendations** | Suppression rules ("artistic choice"), LLM report with checks, UI | Suppressed issues never appear in reports; "worse than accepted" works; report test set passes |

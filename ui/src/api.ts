@@ -182,6 +182,33 @@ export interface ProjectFilter {
   includeMissing?: boolean
 }
 
+export type Severity = 'error' | 'warning' | 'info'
+
+export interface Issue {
+  rule: string
+  severity: Severity
+  message: string
+  target: string | null
+  target_id: string | null
+  value: number | null
+  threshold: number | null
+  unit: string | null
+  fingerprint: string
+}
+
+export interface CheckRule {
+  id: string
+  severity: Severity
+  title: string
+  description: string
+}
+
+export interface ProjectIssues {
+  version_id: number | null
+  issues: Issue[]
+  rules: CheckRule[]
+}
+
 export const api = {
   projects(filter: ProjectFilter = {}): Promise<ProjectSummary[]> {
     const params = new URLSearchParams()
@@ -199,6 +226,7 @@ export const api = {
     request<ProjectSummary>('PUT', `/projects/${id}/tags`, { tag_ids: tagIds }),
   versions: (id: number) => request<VersionSummary[]>('GET', `/projects/${id}/versions`),
   changes: (versionId: number) => request<VersionChanges>('GET', `/versions/${versionId}/changes`),
+  issues: (projectId: number) => request<ProjectIssues>('GET', `/projects/${projectId}/issues`),
   addNote: (projectId: number, text: string) =>
     request<Note>('POST', `/projects/${projectId}/notes`, { text }),
   updateNote: (id: number, changes: { text?: string; done?: boolean }) =>

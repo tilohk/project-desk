@@ -508,6 +508,40 @@ ol.plain {
   font-size: 0.8rem;
 }
 
+.issue-group {
+  margin: 0.35rem 0;
+}
+
+.issue-group summary {
+  cursor: pointer;
+}
+
+.issue-group ul {
+  margin: 0.25rem 0 0.5rem;
+  padding-left: 1.2rem;
+}
+
+.severity {
+  display: inline-block;
+  min-width: 3.6rem;
+  font-size: 0.7rem;
+  font-weight: 700;
+  text-transform: uppercase;
+  letter-spacing: 0.04em;
+}
+
+.severity-error {
+  color: var(--danger);
+}
+
+.severity-warning {
+  color: var(--warning-text);
+}
+
+.severity-info {
+  color: var(--muted);
+}
+
 .tracklist {
   padding-left: 1.5rem;
   margin: 0 0 0.75rem;

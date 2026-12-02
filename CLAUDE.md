@@ -39,6 +39,7 @@ Before saying a change is done, run format, lint, mypy and tests (and the UI che
   - `importer.py` registers sets and versions; `watcher.py` follows the root folders
   - `api/` routers, schemas, queries, and `security.py` (Host/Origin checks, CSP)
   - `changes/` structural diff and grouped sentences (no LLM)
+  - `checks/` rules on a set (one function and test per rule) and the shared `Issue` model
   - `llm/` client interface (local Ollama implementation) and run logging, for the phase 6 report
 - `ui/` — React + TypeScript web UI (Vite)
 - `tests/` — pytest tests; `tests/als_builder.py` builds synthetic Live Sets (real sets are never committed)
