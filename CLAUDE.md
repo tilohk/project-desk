@@ -60,7 +60,7 @@ Before saying a change is done, run format, lint, mypy and tests (and the UI che
 - **Every LLM feature** has an output schema, a grounding check in code, a fallback without the LLM, and an eval set. No LLM feature is done without all four. Features depend on `LLMClient`, never on the SDK directly; tests use `tests/fake_llm.py` and never call the API.
 - **Changing a prompt, schema, model or grounding rule** bumps `PROMPT_VERSION` and needs an eval run before merging.
 - **No creative suggestions.** Reports describe measurements and differences from references only.
-- **Untrusted input:** `.als` files, track and clip names, notes, and files in the recording inbox are untrusted. Parse with size limits and `defusedxml`; never put them in a prompt without clear separation as data.
+- **Untrusted input:** `.als` files, track and clip names, notes, and files in the recording inbox are untrusted. Parse with size limits and `defusedxml`; never put them in a prompt without clear separation as data. Prefer not sending them at all: change summaries replace names with placeholders (`mask_names`) and code restores them.
 - **Local only:** the server binds to loopback addresses and the LLM is a local Ollama server on a loopback URL (both enforced in `config.py`). No project data, audio or text leaves the machine; there is no cloud LLM (ADR 0007).
 - **Never commit** audio, `.als` files, real project data or secrets. `.gitignore` and the gitleaks hook enforce this.
 - **New dependencies:** only add a package after checking it is the real, maintained project (name, publisher, repository). Never add one because a warning or error message suggested its name.
