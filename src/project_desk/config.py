@@ -7,6 +7,8 @@ from typing import Literal
 from pydantic import Field, field_validator
 from pydantic_settings import BaseSettings, SettingsConfigDict
 
+from project_desk.llm.client import require_loopback_url
+
 
 class Settings(BaseSettings):
     """Runtime settings. Every variable uses the ``PROJECT_DESK_`` prefix."""
@@ -28,6 +30,12 @@ class Settings(BaseSettings):
     data_dir: Path = Path.home() / "Library" / "Application Support" / "project-desk"
     #: Scan the roots on start and watch them for changes.
     watch: bool = True
+
+    #: The local model for AI features (ADR 0007, 0008). No feature uses it yet; the AI report
+    #: on measurements comes in phase 6.
+    llm_model: str = "qwen3:8b"
+    #: The local Ollama server. Must be a loopback address: nothing leaves this machine.
+    ollama_url: str = "http://127.0.0.1:11434"
 
     @property
     def database_url(self) -> str:
@@ -52,6 +60,11 @@ class Settings(BaseSettings):
             msg = f"host must be a loopback address, got {value!r}"
             raise ValueError(msg)
         return value
+
+    @field_validator("ollama_url")
+    @classmethod
+    def ollama_must_be_local(cls, value: str) -> str:
+        return require_loopback_url(value)
 
     @field_validator("roots")
     @classmethod

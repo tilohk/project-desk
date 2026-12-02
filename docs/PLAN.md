@@ -17,7 +17,7 @@ The project has two goals:
 | **The model only gets facts** | Every LLM input is built from parsed or measured data. Every claim in the output must point back to a fact, and this is checked automatically. |
 | **The human decides** | AI suggests tags and explains problems. I confirm, correct, or mark something as an artistic choice. |
 | **No AI in creative decisions** | Reports describe technical measurements and differences from my own references, never "this would sound better if…". |
-| **Local-first and private** | Unreleased music and audio never leave the machine. Only metadata, differences and numbers go to the LLM API. |
+| **Local-first and private** | Unreleased music, audio and project data never leave the machine; the LLM runs locally too (ADR 0007). |
 | **Measured, not assumed** | Every AI feature has a test set and a score before it counts as done. |
 
 ## 2. Scope
@@ -53,7 +53,7 @@ The project has two goals:
 └──────────────────────┘ inbox  │                                     ▼          │
                                 │  Suppression rules ("artistic choice") filter  │
                                 │                                     │          │
-                                │  LLM layer (Claude API): summaries, reports,   │
+                                │  LLM layer (local Ollama): reports,            │
                                 │  tag suggestions — grounded + checked          │
                                 │                                     │          │
                                 │  SQLite ◀─ API (FastAPI) ─▶ Web UI, MCP server │
@@ -85,7 +85,7 @@ The project has two goals:
 | Database | SQLite (SQLAlchemy + Alembic migrations) | Local, single user, zero setup. Can move to Postgres later. |
 | Audio analysis | `numpy`, `scipy`, `soundfile`, `pyloudnorm`, `librosa` | Standard, well-tested |
 | XML parsing | `defusedxml` with size limits | Safe parsing of untrusted files |
-| LLM | Claude through the Anthropic Python SDK; model chosen per feature based on eval results | Structured output, tool use, MCP |
+| LLM | Local models in Ollama (ADR 0007); model chosen by eval results | Free, private, structured output via JSON schema |
 | Web UI | React + TypeScript (Vite) | Common in job postings; kept simple |
 | Observability | Langfuse (self-hosted) or OpenTelemetry | Traces, cost, latency per LLM call |
 | Quality | `ruff`, `mypy --strict`, `pytest`, pre-commit, GitHub Actions | |
@@ -116,9 +116,8 @@ The project has two goals:
 ### 6.2 Change summaries
 
 1. Compare the new snapshot with the previous one in code. Result: a structured list of changes (`track_added`, `device_added`, `tempo_changed`, `clip_removed`, …).
-2. Small changes (e.g. only one volume tweak) get a summary built from a template, with no LLM call.
-3. Larger changes go to the LLM with a strict output schema. Every sentence must reference at least one change ID.
-4. A **grounding check** in code verifies that every referenced ID exists and that numbers in the text match the diff. If it fails, show the template version instead.
+2. Code writes one sentence per kind of change, with every name and number and totals computed in code ("Arrangement clips on 3 tracks, 4 removed: ...").
+3. ~~LLM summaries on top~~: built, measured and removed. The grouped sentences already summarize the diff, and a local model miscounted on long diffs (ADR 0007, 0008).
 
 ### 6.3 Notes, tags, releases
 
@@ -240,7 +239,7 @@ A threat model in `docs/threat-model.md`, based on the OWASP Top 10 for LLM appl
 |---|---|---|
 | `.als` parser | Real projects from my library (only parsed data committed), plus broken files | Exact field matches |
 | Change diff | Pairs of project versions with hand-written expected changes | Exact match |
-| Change summaries | ~40 version pairs | Grounding check pass rate, LLM-as-judge for completeness and readability, checked against my own ratings |
+| Change sentences | All real save pairs | No crash, every change in exactly one sentence (the LLM summary eval was removed with the feature, ADR 0008) |
 | Audio analysis | **Synthetic test files with known problems**: deliberately clipped audio, a +6 dB boost at 300 Hz, out-of-phase bass, etc. | Exact detection: did it find the problem, with the right value and time range |
 | Suppression rules | Rule and issue combinations, including "worse than accepted" | Exact match |
 | LLM report | Issue sets including injection attempts and suppressed issues | Grounding pass rate, no suppressed issue mentioned, no creative language |
@@ -271,7 +270,7 @@ Each phase ends with something working and a short write-up.
 |---|---|---|
 | **0. Foundation** ✅ | Repo, `uv`, lint, type checks, tests, pre-commit, CI, `CLAUDE.md`, decision record template, first threat model draft | CI is green on an empty app; first decision records written |
 | **1. Project registry** ✅ | Watcher, safe `.als` parser, version store, database, API, minimal UI; notes, tags, releases | My real Ableton folder shows up correctly with metadata; parser fuzz tests pass (done: 77 sets, 504 versions, 0 failures) |
-| **2. Change summaries** | Structural diff, template summaries, LLM summaries with grounding check, tracing | Test set in place, pass rate measured, fallback works |
+| **2. Change summaries** ✅ | Structural diff, grouped sentences in code. LLM summaries were built and evaluated, then removed (ADR 0008) | Every version shows what changed; eval decided the LLM's role |
 | **3. Project checks** | Rule engine and first rules, shared Issue model | Each rule tested; issues visible in the UI |
 | **4. Recording (audio_monitor)** | Record button, writer thread, WAV + sidecar, self-test, schema in this repo | A take of a real session arrives in the inbox with valid JSON; no audio dropouts at normal load |
 | **5. Audio analysis** | Inbox watcher, matching to projects, analysis, synthetic test files, references, trends | All synthetic problems detected correctly |
@@ -290,7 +289,7 @@ Phase 4 is in a different repo and doesn't depend on phases 1–3, so it can be 
 | Scope grows into a full project management tool | Keep the normal create/edit features minimal; the time goes into the AI and quality parts |
 | Recording disturbs audio_monitor's real-time behavior | Separate ring buffer and writer thread; measure dropped frames; self-test |
 | Audio analysis thresholds are noisy and produce too many false warnings | Tune with references and synthetic tests; suppression rules; severity levels |
-| LLM costs | Template output for small changes, cost limit, cheaper model where the evals allow it |
+| LLM costs | Local model only, no cloud cost (ADR 0007) |
 
 ## 13. Decisions made
 

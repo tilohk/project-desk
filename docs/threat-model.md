@@ -12,7 +12,7 @@ Status: draft from phase 0. Updated whenever a feature adds an input, an output 
 | Track, clip, device and sample names inside `.als` | **Untrusted** | Free text that ends up near prompts |
 | Notes I write | Mostly trusted | Still treated as data in prompts |
 | Recording inbox (WAV + JSON sidecar) | **Untrusted** | Any local process can write files there |
-| LLM API (Claude) | External service | Receives derived data only |
+| Local LLM (Ollama) | Local service | Runs on this machine; reached only through a loopback URL (ADR 0007) |
 | LLM output | **Untrusted** | Validated and grounded before use |
 | Third-party packages and CI actions | Supply chain risk | |
 
@@ -23,15 +23,16 @@ Status: draft from phase 0. Updated whenever a feature adds an input, an output 
 | T1 | Exposing the API on the network | API | Loopback-only binding enforced in `config.py`, with tests | Done (phase 0) |
 | T2 | Malicious `.als` (zip bomb, XML entity attacks, huge files) | Parser | Size limits checked while decompressing, `defusedxml`, unknown encodings rejected, property-based fuzz tests. The size limits bound parsing time, so no separate timeout (ADR 0005) | Done (phase 1) |
 | T3 | Path traversal or symlinks out of watched folders | Watcher, inbox | Paths are resolved and must lie inside a configured root; symlinks and hidden files are rejected (tests cover `..`, symlinked files and symlinked folders) | Done for the watcher (phase 1); inbox in phase 5 |
-| T4 | Prompt injection through names, notes or sidecar data | LLM features | Data clearly separated in prompts, length limits, structured output only, grounding check, injection cases in eval sets | Phase 2, 6 |
-| T5 | Trusting LLM output | UI, reports | Schema validation, grounding check, rendered as text (never as HTML), fallback on failure | Phase 2, 6 |
+| T4 | Prompt injection through names, notes or sidecar data | LLM features | Lesson from the removed change summaries (ADR 0007, 0008): prompt-only separation failed on an 8B model, masking names with placeholders in code worked by design. Phase 6 will do the same: send measured numbers and placeholders, not names or notes; structured output, grounding check, injection cases in the eval | Phase 6 (no LLM in the product after phase 2) |
+| T5 | Trusting LLM output | UI, reports | JSON schema (structured outputs), Pydantic validation, grounding check, rendered as text by React (never as HTML), fallback without the LLM | Phase 6 |
 | T6 | Suppressed issues leaking into reports | Recommendations | Suppression filter in code before the LLM call; tests check suppressed issues never appear | Phase 6 |
 | T7 | Tampered or broken inbox files | Inbox | JSON schema validation, reject unknown major versions, check WAV matches sidecar, size limits, only read files after the `.partial` rename | Phase 5 |
 | T8 | Leaking the API key | Config, git | `.env` git-ignored, Keychain later, gitleaks in pre-commit and CI | Done (phase 0) |
-| T9 | Leaking unreleased music or private data | Repo, LLM API | Audio and `.als` git-ignored; only derived data sent to the LLM API; recordings deleted or compressed after analysis | Partly (phase 0); rest in 5 |
+| T9 | Leaking unreleased music or private data | Repo, LLM | Audio and `.als` git-ignored; the LLM runs locally and its URL must be loopback, so no project data leaves the machine; eval cases from my library stay in a git-ignored file | Done for phases 0–2; recordings in 5 |
 | T10 | Malicious or vulnerable dependency, typosquatting | Build | Locked dependencies, `pip-audit` in CI, Dependabot, actions pinned to SHAs, rule to verify new package names | Done (phase 0) |
 | T11 | DNS rebinding: a malicious domain resolving to 127.0.0.1 reads the API from my browser | API | Host header must be a loopback name, otherwise 403 | Done (phase 1) |
 | T14 | Drive-by requests: any open website sends writes to http://127.0.0.1:8765 (CSRF) | API | Writes with a foreign Origin are refused; write bodies must be JSON, which a plain form cannot send without a CORS preflight; the API sends no CORS headers | Done (phase 1) |
 | T15 | Other local programs calling the API | API | Accepted for now: any local program can already read my files directly. A local token is added when separate clients (MCP server) exist | Phase 8 |
+| T16 | Malicious model weights or a compromised local model server | LLM | Ollama installed from Homebrew and models from its registry; output is untrusted anyway (schema, grounding check, rendered as text) | Accepted |
 | T12 | MCP server used to read or change data | MCP | Read-only tools, localhost only, local token (T15) | Phase 8 |
-| T13 | Unbounded LLM cost | LLM features | Templates for small changes, daily cost limit with fallback | Phase 2 |
+| T13 | Unbounded LLM cost or load | LLM features | No cloud LLM, so no cost (ADR 0007). Load on the Mac: no LLM feature yet; Ollama unloads the model after 5 minutes idle | Phase 6 |

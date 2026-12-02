@@ -4,7 +4,7 @@ A local-first platform that keeps track of my Ableton Live projects: what change
 
 It is also a case study in integrating AI into real workflows with a focus on security, quality measurement and AI-assisted development. See [the plan](docs/PLAN.md), the [decision records](docs/adr/) and the [threat model](docs/threat-model.md).
 
-**Status:** phase 1 (project registry) — Live Sets are registered automatically with their metadata and full version history from Ableton's backups, and can be organized with notes, tags, statuses and releases.
+**Status:** phase 2 (change summaries) — every version shows what changed since the previous save, computed from the set's structure and written as one sentence per kind of change. An AI summary on top was built, evaluated and removed: the grouped sentences already summarize the diff, and a local model got the numbers wrong on long diffs ([ADR 0008](docs/adr/0008-drop-ai-change-summaries.md)).
 
 ## Running it
 

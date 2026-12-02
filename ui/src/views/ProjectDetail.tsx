@@ -12,6 +12,7 @@ import {
 import { ErrorText, Loading } from '../components/Status'
 import { TagChip } from '../components/TagChip'
 import {
+  deviceLabel,
   formatBytes,
   formatDate,
   formatDb,
@@ -23,10 +24,12 @@ import {
 } from '../format'
 import { links } from '../router'
 import { useAsync } from '../useAsync'
+import { VersionChanges } from './VersionChanges'
 
 export function ProjectDetail({ id }: { id: number }) {
   const project = useAsync(() => api.project(id), `project:${id}`)
   const versions = useAsync(() => api.versions(id), `versions:${id}`)
+  const [openVersion, setOpenVersion] = useState<number>()
   const [error, setError] = useState<string>()
 
   async function run(action: () => Promise<unknown>) {
@@ -161,15 +164,27 @@ export function ProjectDetail({ id }: { id: number }) {
 
           <div className="panel">
             <h2>History</h2>
+            <p className="muted changes-note">
+              Structural changes only: tracks, devices, clips, tempo, key. Automation and notes
+              inside clips are not compared.
+            </p>
             <Loading state={versions} />
             <ol className="plain versions">
               {versions.data?.map((version) => (
                 <li key={version.id}>
-                  <span title={formatDate(version.saved_at)}>{formatRelative(version.saved_at)}</span>
-                  <span className="muted">
-                    {version.source === 'backup' ? 'backup' : 'save'} · {formatTempo(version.tempo_bpm)} ·{' '}
-                    {version.track_count} tracks · {formatBytes(version.file_size_bytes)}
-                  </span>
+                  <button
+                    type="button"
+                    className="version-row"
+                    aria-expanded={openVersion === version.id}
+                    onClick={() => setOpenVersion(openVersion === version.id ? undefined : version.id)}
+                  >
+                    <span title={formatDate(version.saved_at)}>{formatRelative(version.saved_at)}</span>
+                    <span className="muted">
+                      {version.source === 'backup' ? 'backup' : 'save'} · {formatTempo(version.tempo_bpm)} ·{' '}
+                      {version.track_count} tracks
+                    </span>
+                  </button>
+                  {openVersion === version.id && <VersionChanges versionId={version.id} />}
                 </li>
               ))}
             </ol>
@@ -198,10 +213,12 @@ function DeviceList({ devices }: { devices: Device[] }) {
           key={index}
           className={`device device-${device.kind}${device.enabled === false ? ' is-off' : ''}`}
           title={
-            device.children.length > 0 ? device.children.map((child) => child.name).join(', ') : undefined
+            device.children.length > 0
+              ? device.children.map((child) => deviceLabel(child.name, child.kind)).join(', ')
+              : undefined
           }
         >
-          {device.name}
+          {deviceLabel(device.name, device.kind)}
           {device.children.length > 0 && ` (${device.children.length})`}
         </span>
       ))}

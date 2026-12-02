@@ -88,6 +88,20 @@ export interface VersionSummary {
   track_count: number
 }
 
+export interface Change {
+  id: string
+  kind: string
+  track: string | null
+  facts: Record<string, string | number | boolean | null | string[]>
+}
+
+export interface VersionChanges {
+  version_id: number
+  previous_version_id: number | null
+  changes: Change[]
+  template: string[]
+}
+
 export interface VersionDetail extends VersionSummary {
   project_id: number
   snapshot: Snapshot
@@ -184,6 +198,7 @@ export const api = {
   setProjectTags: (id: number, tagIds: number[]) =>
     request<ProjectSummary>('PUT', `/projects/${id}/tags`, { tag_ids: tagIds }),
   versions: (id: number) => request<VersionSummary[]>('GET', `/projects/${id}/versions`),
+  changes: (versionId: number) => request<VersionChanges>('GET', `/versions/${versionId}/changes`),
   addNote: (projectId: number, text: string) =>
     request<Note>('POST', `/projects/${projectId}/notes`, { text }),
   updateNote: (id: number, changes: { text?: string; done?: boolean }) =>

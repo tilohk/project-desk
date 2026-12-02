@@ -469,13 +469,43 @@ ol.plain {
   margin-top: 0.75rem;
 }
 
-.versions li {
-  display: flex;
-  justify-content: space-between;
-  gap: 1rem;
+.versions > li {
   padding: 0.3rem 0;
   border-bottom: 1px solid var(--border);
   font-size: 0.9rem;
+}
+
+.version-row {
+  display: flex;
+  justify-content: space-between;
+  gap: 1rem;
+  width: 100%;
+  background: none;
+  color: inherit;
+  padding: 0.1rem 0;
+  text-align: left;
+  border-radius: 0;
+}
+
+.version-row[aria-expanded="true"] {
+  font-weight: 600;
+}
+
+
+.changes {
+  margin: 0.4rem 0 0.6rem;
+  padding: 0.6rem 0.75rem;
+  background: var(--bg);
+  border-radius: var(--radius);
+}
+
+.changes ul {
+  margin: 0.25rem 0 0.5rem;
+  padding-left: 1.2rem;
+}
+
+.changes-note {
+  font-size: 0.8rem;
 }
 
 .tracklist {
