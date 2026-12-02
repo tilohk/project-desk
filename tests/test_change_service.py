@@ -10,6 +10,7 @@ from sqlalchemy import select
 from sqlalchemy.orm import Session, sessionmaker
 
 from project_desk.app import create_app
+from project_desk.changes.llm_summary import PROMPT_VERSION
 from project_desk.changes.service import LLMSettings, SummaryWorker, get_changes, summarize_version
 from project_desk.config import Settings
 from project_desk.db.models import ChangeSummary, LLMRun, LLMRunStatus, ProjectVersion
@@ -97,11 +98,11 @@ def test_summary_is_created_stored_and_reused(
     assert (run.status, run.feature, run.prompt_version) == (
         LLMRunStatus.OK,
         "change_summary",
-        "summary-v1",
+        PROMPT_VERSION,
     )
     assert (run.input_tokens, run.output_tokens, run.latency_ms) == (1000, 200, 1234)
     assert "'Bass'" not in run.input_text  # input is JSON, not template text
-    assert '"name": "song"' in run.input_text
+    assert '"tempo_bpm": 124.0' in run.input_text
 
 
 def test_small_diffs_and_disabled_llm_make_no_call(

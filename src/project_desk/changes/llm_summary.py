@@ -8,6 +8,7 @@ to the template summary.
 import json
 import math
 import re
+from collections import Counter
 from dataclasses import dataclass, field
 from typing import Any
 
@@ -17,7 +18,7 @@ from project_desk.changes.diff import Change, FactValue
 from project_desk.changes.template import template_summary
 from project_desk.llm.client import LLMClient, LLMRequest, LLMResponse
 
-PROMPT_VERSION = "summary-v1"
+PROMPT_VERSION = "summary-v2"
 FEATURE = "change_summary"
 #: Fewer changes than this read fine as template sentences; no LLM call.
 MIN_CHANGES_FOR_LLM = 4
@@ -34,7 +35,8 @@ complete and correct.
 
 Write a headline (one sentence, at most 120 characters) and 1 to 6 points. Group related \
 changes into one point, for example everything that happened on one track, or several new \
-tracks added at once.
+tracks added at once. With many changes, group by track or by kind of change (for example \
+"Added 5 tracks: ..."); never write one point per change.
 
 Rules:
 - Describe only what the changes say. Do not guess intent, musical meaning or quality, and \
@@ -64,7 +66,12 @@ OUTPUT_SCHEMA: dict[str, Any] = {
     "type": "object",
     "properties": {
         "headline": _POINT_SCHEMA,
-        "points": {"type": "array", "items": _POINT_SCHEMA},
+        "points": {
+            "type": "array",
+            "items": _POINT_SCHEMA,
+            "minItems": 1,
+            "maxItems": MAX_POINTS,
+        },
     },
     "required": ["headline", "points"],
     "additionalProperties": False,
@@ -141,8 +148,9 @@ def build_request(
     changes: list[Change], context: SetContext, *, model: str, thinking: bool = False
 ) -> LLMRequest:
     payload = {
+        # The set name is not sent: the changes don't need it, and it is one less place for
+        # text that tries to give the model instructions.
         "set": {
-            "name": context.name,
             "tempo_bpm": context.tempo_bpm,
             "track_count": context.track_count,
         },
@@ -297,8 +305,10 @@ def _fact_numbers(value: FactValue) -> list[float]:
 
 def _allowed_numbers(changes: list[Change]) -> set[float]:
     """Numbers a point about these changes may contain: facts, numbers inside names, the
-    differences between from/to values, and how many changes the point covers."""
+    differences between from/to values, and how many changes the point covers, in total and
+    of each kind ("2 devices added and 4 removed")."""
     allowed: set[float] = {float(len(changes))}
+    allowed.update(float(n) for n in Counter(change.kind for change in changes).values())
     for change in changes:
         if change.track:
             allowed.update(_numbers(change.track))

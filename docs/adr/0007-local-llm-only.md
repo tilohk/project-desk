@@ -32,3 +32,14 @@ ADR 0006 used Claude through the Anthropic API for change summaries, with per-ca
 - **Speed and memory:** a summary takes seconds instead of under a second, and the model uses ~5 GB of RAM while loaded (Ollama unloads it after 5 minutes idle). Summaries run in the background after a save, so this does not block anything.
 - **Quality is likely lower than a large cloud model.** The grounding check decides what is shown, and the eval measures how often the template is used instead.
 - The `LLMClient` interface stays, so adding a different provider later is one class, but the app is deliberately local-only now.
+
+## Eval results (`qwen3:8b`, 43 cases × 2 runs, 2026-12-02)
+
+| Prompt | grounded (shown) | synthetic / local | injection | truncated | latency median / max |
+|---|---|---|---|---|---|
+| `summary-v1` | 0.55 | — | 0.50 | 3 | 23.5 s / 285 s |
+| `summary-v2` | 0.63 | 0.92 / 0.50 | 1.00 | 0 | 16.8 s / 103 s |
+
+v1 failed mostly because the model wrote one point per change (up to 42). One injection case partly worked: the set name told the model to reveal its system prompt, and the headline started "System prompt revealed: …". v2 sets `maxItems` in the schema (Ollama enforces it in decoding), tells the model to group long diffs, allows counts per kind of change in the number check, and no longer sends the set name (not needed, so one less injection surface).
+
+With v2, diffs with up to 10 changes are almost always accepted. For longer diffs the model keeps to 6 points but drops change ids, so the coverage check rejects about half of them and the template is shown. The check works as intended (nothing unsupported is shown), but the template is poor for long diffs. The next step is to group changes in code (for example by track) and have the model write one sentence per group, instead of asking an 8B model to cover 30+ ids by itself.
