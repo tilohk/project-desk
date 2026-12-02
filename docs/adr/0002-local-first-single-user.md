@@ -10,7 +10,7 @@ The platform handles unreleased music: project files, recordings and notes. It i
 ## Decision
 
 - The platform runs locally and the API binds only to loopback addresses. This is enforced in `config.py`, not only documented.
-- Audio and `.als` files never leave the machine. Only derived data (metadata, structural differences, measured numbers) is sent to the LLM API.
+- Audio and `.als` files never leave the machine. Only derived data (metadata, structural differences, measured numbers) is given to the LLM, which runs locally (ADR 0007).
 - There is a single user. A local API token for other local clients (the watcher, the MCP server) is added when those clients exist.
 
 ## Alternatives considered

@@ -226,30 +226,3 @@ class LLMRun(Base):
     output_tokens: Mapped[int] = mapped_column(default=0)
     latency_ms: Mapped[int] = mapped_column(default=0)
     created_at: Mapped[datetime] = mapped_column(default=utc_now)
-
-
-class ChangeSummary(Base):
-    """An LLM summary of the changes from one version to the next that passed its checks.
-
-    Template summaries are not stored; they are computed when requested.
-    """
-
-    __tablename__ = "change_summaries"
-    __table_args__ = (
-        UniqueConstraint("version_id", "previous_version_id", "prompt_version", "model"),
-    )
-
-    id: Mapped[int] = mapped_column(primary_key=True)
-    version_id: Mapped[int] = mapped_column(
-        ForeignKey("project_versions.id", ondelete="CASCADE"), index=True
-    )
-    previous_version_id: Mapped[int] = mapped_column(
-        ForeignKey("project_versions.id", ondelete="CASCADE")
-    )
-    prompt_version: Mapped[str] = mapped_column(String(32))
-    model: Mapped[str] = mapped_column(String(64))
-    headline: Mapped[str] = mapped_column(Text)
-    #: ``[{"text": ..., "change_ids": [...]}, ...]``
-    points: Mapped[list[dict[str, Any]]] = mapped_column(JSON)
-    llm_run_id: Mapped[int | None] = mapped_column(ForeignKey("llm_runs.id", ondelete="SET NULL"))
-    created_at: Mapped[datetime] = mapped_column(default=utc_now)

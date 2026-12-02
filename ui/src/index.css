@@ -491,11 +491,6 @@ ol.plain {
   font-weight: 600;
 }
 
-.version-headline {
-  font-size: 0.85rem;
-  color: var(--muted);
-  margin-top: 0.1rem;
-}
 
 .changes {
   margin: 0.4rem 0 0.6rem;
@@ -511,29 +506,6 @@ ol.plain {
 
 .changes-note {
   font-size: 0.8rem;
-}
-
-.ai-headline {
-  margin: 0 0 0.25rem;
-  font-weight: 600;
-}
-
-.badge {
-  display: inline-block;
-  font-size: 0.7rem;
-  font-weight: 700;
-  letter-spacing: 0.04em;
-  padding: 0 0.4rem;
-  border-radius: 4px;
-  background: var(--accent);
-  color: var(--accent-text);
-}
-
-button.secondary {
-  background: none;
-  color: var(--accent);
-  border: 1px solid var(--accent);
-  padding: 0.25rem 0.7rem;
 }
 
 .tracklist {

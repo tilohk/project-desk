@@ -31,11 +31,9 @@ class Settings(BaseSettings):
     #: Scan the roots on start and watch them for changes.
     watch: bool = True
 
-    #: LLM change summaries with a local model (ADR 0006, 0007). Off until enabled.
-    llm_enabled: bool = False
+    #: The local model for AI features (ADR 0007, 0008). No feature uses it yet; the AI report
+    #: on measurements comes in phase 6.
     llm_model: str = "qwen3:8b"
-    #: Let reasoning models think before answering (slower).
-    llm_thinking: bool = False
     #: The local Ollama server. Must be a loopback address: nothing leaves this machine.
     ollama_url: str = "http://127.0.0.1:11434"
 

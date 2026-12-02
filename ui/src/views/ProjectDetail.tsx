@@ -29,7 +29,6 @@ import { VersionChanges } from './VersionChanges'
 export function ProjectDetail({ id }: { id: number }) {
   const project = useAsync(() => api.project(id), `project:${id}`)
   const versions = useAsync(() => api.versions(id), `versions:${id}`)
-  const usage = useAsync(() => api.llmUsage(), `usage:${id}`)
   const [openVersion, setOpenVersion] = useState<number>()
   const [error, setError] = useState<string>()
 
@@ -185,27 +184,10 @@ export function ProjectDetail({ id }: { id: number }) {
                       {version.track_count} tracks
                     </span>
                   </button>
-                  {version.summary_headline && openVersion !== version.id && (
-                    <div className="version-headline">{version.summary_headline}</div>
-                  )}
-                  {openVersion === version.id && (
-                    <VersionChanges
-                      versionId={version.id}
-                      onSummarized={() => {
-                        versions.reload()
-                        usage.reload()
-                      }}
-                    />
-                  )}
+                  {openVersion === version.id && <VersionChanges versionId={version.id} />}
                 </li>
               ))}
             </ol>
-            {usage.data?.enabled && (
-              <p className="muted changes-note">
-                AI summaries run locally with {usage.data.model}. Today: {usage.data.accepted_today} of{' '}
-                {usage.data.runs_today} accepted.
-              </p>
-            )}
           </div>
         </div>
       </div>

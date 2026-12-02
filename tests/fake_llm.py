@@ -39,20 +39,3 @@ class FakeLLM:
         if isinstance(self._responder, LLMResponse):
             return self._responder
         return self._responder(request)
-
-
-def covering_answer(request: LLMRequest, headline: str = "Several changes") -> LLMResponse:
-    """A valid summary that references every change in the request, one point per change."""
-    import json
-    import re
-
-    changes = json.loads(re.search(r"<changes>(.*)</changes>", request.user, re.S).group(1))  # type: ignore[union-attr]
-    ids = [c["id"] for c in changes]
-    return answer(
-        {
-            "headline": {"text": headline, "change_ids": ids[:1]},
-            "points": [{"text": "One structural change.", "change_ids": [cid]} for cid in ids][:6]
-            if len(ids) <= 6
-            else [{"text": "Several tracks changed.", "change_ids": ids}],
-        }
-    )

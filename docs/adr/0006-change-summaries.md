@@ -1,6 +1,6 @@
 # 0006. Change summaries: code diff first, grounded LLM text second
 
-- **Status:** accepted; model, cost and budget parts superseded by [0007](0007-local-llm-only.md)
+- **Status:** superseded: model, cost and budget by [0007](0007-local-llm-only.md); the LLM summaries were removed in [0008](0008-drop-ai-change-summaries.md). The code diff stays.
 - **Date:** 2026-12-01
 
 ## Context

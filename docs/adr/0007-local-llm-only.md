@@ -1,6 +1,6 @@
 # 0007. Local LLM only (Ollama)
 
-- **Status:** accepted; supersedes the model, cost, budget and diff-size parts of ADR 0006
+- **Status:** accepted; supersedes the model, cost, budget and diff-size parts of ADR 0006. The change summaries it was written for were removed in [0008](0008-drop-ai-change-summaries.md); the local-model decision stays for later AI features.
 - **Date:** 2026-12-01
 
 ## Context

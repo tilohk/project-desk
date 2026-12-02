@@ -180,7 +180,7 @@ def test_client_refuses_remote_servers(url: str) -> None:
 def test_runs_are_recorded_and_counted(session: Session) -> None:
     run = record_run(
         session,
-        feature="change_summary",
+        feature="example",
         prompt_version="v1",
         request=REQUEST,
         response=answer({"x": 1}, input_tokens=2000, output_tokens=500),
@@ -189,7 +189,7 @@ def test_runs_are_recorded_and_counted(session: Session) -> None:
     )
     record_run(
         session,
-        feature="change_summary",
+        feature="example",
         prompt_version="v1",
         request=REQUEST,
         response=answer(None),

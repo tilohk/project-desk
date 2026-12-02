@@ -6,7 +6,6 @@ watcher go through it, so the path checks below apply to every file that gets in
 
 import logging
 import re
-from collections.abc import Callable
 from dataclasses import dataclass, field
 from datetime import UTC, datetime
 from enum import StrEnum
@@ -78,13 +77,9 @@ class Importer:
         self,
         session_factory: sessionmaker[Session],
         roots: list[Path],
-        *,
-        on_new_save: Callable[[int], None] | None = None,
     ) -> None:
         self._sessions = session_factory
         self._roots = [root.resolve() for root in roots]
-        #: Called with the version id when a known set gets a new save (not on first import).
-        self._on_new_save = on_new_save
 
     # Path checks (threat model T3)
 
@@ -166,14 +161,10 @@ class Importer:
                 session.add(project)
                 session.flush()  # assigns the id
             project.missing = False
-            version_id = _add_version(session, project, parsed, saved_at, VersionSource.SAVE)
-            added = version_id is not None
+            added = _add_version(session, project, parsed, saved_at, VersionSource.SAVE) is not None
             backups = self._import_backups(session, project, resolved) if created else 0
             session.flush()
             project_id = project.id
-
-        if added and not created and self._on_new_save is not None and version_id is not None:
-            self._on_new_save(version_id)
 
         if created:
             status = ImportStatus.CREATED

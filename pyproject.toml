@@ -39,7 +39,7 @@ dev = [
 [tool.ruff]
 line-length = 100
 target-version = "py313"
-src = ["src", "tests", "evals"]
+src = ["src", "tests"]
 
 [tool.ruff.lint]
 select = [
@@ -59,7 +59,7 @@ ban-relative-imports = "all"
 [tool.mypy]
 python_version = "3.13"
 strict = true
-files = ["src", "tests", "evals"]
+files = ["src", "tests"]
 warn_unreachable = true
 
 [tool.pytest.ini_options]

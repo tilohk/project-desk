@@ -86,7 +86,6 @@ export interface VersionSummary {
   file_size_bytes: number
   tempo_bpm: number | null
   track_count: number
-  summary_headline: string | null
 }
 
 export interface Change {
@@ -96,32 +95,12 @@ export interface Change {
   facts: Record<string, string | number | boolean | null | string[]>
 }
 
-export interface SummaryPoint {
-  text: string
-  change_ids: string[]
-}
-
 export interface VersionChanges {
   version_id: number
   previous_version_id: number | null
   changes: Change[]
   template: string[]
-  summary: { headline: string; points: SummaryPoint[]; model: string; created_at: string } | null
-  reasons: string[]
-  llm_enabled: boolean
 }
-
-export interface LlmUsage {
-  enabled: boolean
-  model: string
-  runs_today: number
-  accepted_today: number
-}
-
-/** The AI summarizes diffs in this range; outside it the grouped sentences are used
- * (mirrors MIN_CHANGES_FOR_LLM and MAX_CHANGES_FOR_LLM). */
-export const MIN_CHANGES_FOR_AI = 4
-export const MAX_CHANGES_FOR_AI = 10
 
 export interface VersionDetail extends VersionSummary {
   project_id: number
@@ -220,9 +199,6 @@ export const api = {
     request<ProjectSummary>('PUT', `/projects/${id}/tags`, { tag_ids: tagIds }),
   versions: (id: number) => request<VersionSummary[]>('GET', `/projects/${id}/versions`),
   changes: (versionId: number) => request<VersionChanges>('GET', `/versions/${versionId}/changes`),
-  summarize: (versionId: number) =>
-    request<VersionChanges>('POST', `/versions/${versionId}/summary`),
-  llmUsage: () => request<LlmUsage>('GET', '/llm/usage'),
   addNote: (projectId: number, text: string) =>
     request<Note>('POST', `/projects/${projectId}/notes`, { text }),
   updateNote: (id: number, changes: { text?: string; done?: boolean }) =>

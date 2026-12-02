@@ -13,11 +13,9 @@ from pydantic import BaseModel
 from project_desk import __version__
 from project_desk.api import changes, notes, projects, releases, tags
 from project_desk.api.security import LocalRequestGuard, allowed_origins_for
-from project_desk.changes.service import LLMSettings, SummaryWorker
 from project_desk.config import Settings
 from project_desk.db.session import create_db_engine, make_session_factory, migrate
 from project_desk.importer import Importer
-from project_desk.llm.client import LLMClient, OllamaClient
 from project_desk.watcher import SetWatcher
 
 logger = logging.getLogger(__name__)
@@ -35,17 +33,8 @@ class Health(BaseModel):
     version: str
 
 
-def create_app(
-    settings: Settings | None = None,
-    *,
-    web_dir: Path = WEB_DIR,
-    llm_client: LLMClient | None = None,
-) -> FastAPI:
-    """Build the API application, plus the web UI when it has been built.
-
-    ``llm_client`` replaces the Ollama client (tests); it is only used when LLM summaries
-    are enabled in the settings.
-    """
+def create_app(settings: Settings | None = None, *, web_dir: Path = WEB_DIR) -> FastAPI:
+    """Build the API application, plus the web UI when it has been built."""
     settings = settings or Settings()
 
     @asynccontextmanager
@@ -54,19 +43,9 @@ def create_app(
         engine = create_db_engine(settings.database_url)
         migrate(engine)
         session_factory = make_session_factory(engine)
-        llm = _llm_settings(settings, llm_client)
-        worker = None
-        if llm.client is not None:
-            worker = SummaryWorker(session_factory, llm)
-            worker.start()
-        importer = Importer(
-            session_factory,
-            settings.roots,
-            on_new_save=None if worker is None else worker.submit,
-        )
+        importer = Importer(session_factory, settings.roots)
         app.state.session_factory = session_factory
         app.state.importer = importer
-        app.state.llm = llm
         watcher = None
         if settings.watch and settings.roots:
             watcher = SetWatcher(importer, settings.roots)
@@ -76,8 +55,6 @@ def create_app(
         finally:
             if watcher is not None:
                 watcher.stop()
-            if worker is not None:
-                worker.stop()
             engine.dispose()
 
     app = FastAPI(
@@ -108,11 +85,3 @@ def create_app(
         logger.info("web UI not built; run 'npm run build' in ui/ to serve it")
 
     return app
-
-
-def _llm_settings(settings: Settings, override: LLMClient | None) -> LLMSettings:
-    client: LLMClient | None = None
-    if settings.llm_enabled:
-        client = override or OllamaClient(settings.ollama_url)
-        logger.info("AI summaries on (local model %s)", settings.llm_model)
-    return LLMSettings(client=client, model=settings.llm_model, thinking=settings.llm_thinking)
