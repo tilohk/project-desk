@@ -274,7 +274,7 @@ Each phase ends with something working and a short write-up.
 | **1. Project registry** ✅ | Watcher, safe `.als` parser, version store, database, API, minimal UI; notes, tags, releases | My real Ableton folder shows up correctly with metadata; parser fuzz tests pass (done: 77 sets, 504 versions, 0 failures) |
 | **2. Change summaries** ✅ | Structural diff, grouped sentences in code. LLM summaries were built and evaluated, then removed (ADR 0008) | Every version shows what changed; eval decided the LLM's role |
 | **3. Project checks** ✅ | Rule engine and first rules, shared Issue model | Each rule tested; issues visible in the UI |
-| **4. Recording (audio_monitor)** 🔶 | Record button, writer thread, WAV + sidecar, self-test, schema in this repo | A take of a real session arrives in the inbox with valid JSON; no audio dropouts at normal load (built and self-tested with a test signal; waiting for a take of a real session) |
+| **4. Recording (audio_monitor)** ✅ | Record button, writer thread, WAV + sidecar, self-test, schema in this repo | A take of a real session arrives in the inbox with valid JSON; no audio dropouts at normal load (done: a 43.6 s take of a Live session passed `project-desk-check-take` with 0 dropped frames) |
 | **5. Audio analysis** | Inbox watcher, matching to projects, analysis, synthetic test files, references, trends | All synthetic problems detected correctly |
 | **6. Recommendations** | Suppression rules ("artistic choice"), LLM report with checks, UI | Suppressed issues never appear in reports; "worse than accepted" works; report test set passes |
 | **7. AI tag suggestions** | Suggestions with accept / reject, scoring from my history | Precision and recall measured |
