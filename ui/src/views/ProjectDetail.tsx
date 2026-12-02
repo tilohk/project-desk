@@ -24,6 +24,7 @@ import {
 } from '../format'
 import { links } from '../router'
 import { useAsync } from '../useAsync'
+import { Checks } from './Checks'
 import { VersionChanges } from './VersionChanges'
 
 export function ProjectDetail({ id }: { id: number }) {
@@ -98,6 +99,7 @@ export function ProjectDetail({ id }: { id: number }) {
 
       <div className="columns">
         <div>
+          <Checks projectId={id} status={data.status} />
           <TagEditor project={data} onChange={(tagIds) => run(() => api.setProjectTags(id, tagIds))} />
           <Notes
             notes={data.notes}
