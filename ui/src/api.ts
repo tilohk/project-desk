@@ -118,8 +118,10 @@ export interface LlmUsage {
   accepted_today: number
 }
 
-/** Below this many changes the template sentences are used (mirrors MIN_CHANGES_FOR_LLM). */
+/** The AI summarizes diffs in this range; outside it the grouped sentences are used
+ * (mirrors MIN_CHANGES_FOR_LLM and MAX_CHANGES_FOR_LLM). */
 export const MIN_CHANGES_FOR_AI = 4
+export const MAX_CHANGES_FOR_AI = 10
 
 export interface VersionDetail extends VersionSummary {
   project_id: number

@@ -1,7 +1,7 @@
 """Sample eval cases from my real library (private: written to the git-ignored local.json).
 
 Uses the folders from the app settings (.env). Consecutive versions of every set are diffed,
-pairs with an LLM-sized diff (4-150 changes) are bucketed by size, and a fixed-seed sample is
+pairs with an LLM-sized diff (4-10 changes) are bucketed by size, and a fixed-seed sample is
 drawn per bucket so the set is reproducible.
 
     uv run python -m evals.change_summaries.make_local_cases
@@ -20,7 +20,7 @@ from project_desk.changes.llm_summary import MAX_CHANGES_FOR_LLM, MIN_CHANGES_FO
 from project_desk.config import Settings
 from project_desk.importer import BACKUP_FOLDER, file_time, parse_backup_name
 
-BUCKETS = {"4-10": (4, 10, 12), "11-30": (11, 30, 12), "31-150": (31, 150, 6)}
+BUCKETS = {"4-6": (4, 6, 15), "7-10": (7, 10, 15)}
 SEED = 20261201
 
 

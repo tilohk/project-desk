@@ -72,9 +72,7 @@ def test_changes_and_template_are_computed_on_request(
     assert view.previous_version_id == versions[0]
     assert view.template == [
         "Tempo changed from 120 to 124 BPM.",
-        "Added midi track 'Bass'.",
-        "Added midi track 'Pad'.",
-        "Added midi track 'Lead'.",
+        "Added 3 midi tracks: 'Bass', 'Pad' and 'Lead'.",
     ]
     assert view.summary is None
     assert get_changes(session_factory, 999, "m") is None

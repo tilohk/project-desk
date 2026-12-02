@@ -13,8 +13,9 @@ from dataclasses import dataclass
 from typing import Any, Protocol
 from urllib.parse import urlsplit
 
-#: Large enough for the biggest diff the summaries accept (150 changes) plus the prompt.
-CONTEXT_TOKENS = 16_384
+#: Large enough for the biggest diff the summaries accept (10 changes, long device lists) plus
+#: the prompt and answer. Smaller is faster and leaves RAM for the DAW.
+CONTEXT_TOKENS = 8192
 #: Keep the model in memory this long after the last call, then free the RAM.
 KEEP_ALIVE = "5m"
 

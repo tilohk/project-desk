@@ -95,7 +95,7 @@ def test_client_sends_schema_and_local_options(ollama: tuple[FakeOllama, OllamaC
         {"role": "system", "content": "s"},
         {"role": "user", "content": "u"},
     ]
-    assert body["options"] == {"temperature": 0, "num_ctx": 16384, "num_predict": 2048}
+    assert body["options"] == {"temperature": 0, "num_ctx": 8192, "num_predict": 2048}
 
 
 @pytest.mark.parametrize(

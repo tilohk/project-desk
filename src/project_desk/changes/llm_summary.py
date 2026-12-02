@@ -15,15 +15,16 @@ from typing import Any
 from pydantic import BaseModel, ConfigDict, Field, ValidationError
 
 from project_desk.changes.diff import Change, FactValue
-from project_desk.changes.template import template_summary
+from project_desk.changes.template import grouped_sentences, template_summary
 from project_desk.llm.client import LLMClient, LLMRequest, LLMResponse
 
 PROMPT_VERSION = "summary-v6"
 FEATURE = "change_summary"
 #: Fewer changes than this read fine as template sentences; no LLM call.
 MIN_CHANGES_FOR_LLM = 4
-#: Very large diffs (e.g. a restructured set) are listed, not summarized.
-MAX_CHANGES_FOR_LLM = 150
+#: Above this, the local model miscounts when it groups (docs/adr/0007); grouped sentences
+#: written in code are exact and read as well.
+MAX_CHANGES_FOR_LLM = 10
 MAX_POINTS = 6
 MAX_HEADLINE_CHARS = 120
 MAX_POINT_CHARS = 300
@@ -244,10 +245,9 @@ def kind_totals(changes: list[Change]) -> dict[str, dict[str, int]]:
 def template_result(changes: list[Change], reasons: list[str]) -> SummaryResult:
     sentences = template_summary(changes)
     headline = sentences[0] if len(sentences) == 1 else f"{len(changes)} structural changes"
-    points = [
-        {"text": text, "change_ids": [change.id]}
-        for text, change in zip(sentences, changes, strict=False)
-    ] or [{"text": sentences[0], "change_ids": []}]
+    points = [{"text": text, "change_ids": ids} for text, ids in grouped_sentences(changes)] or [
+        {"text": sentences[0], "change_ids": []}
+    ]
     return SummaryResult(source="template", headline=headline, points=points, reasons=reasons)
 
 

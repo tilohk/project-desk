@@ -1,5 +1,5 @@
 import { useState } from 'react'
-import { api, MIN_CHANGES_FOR_AI, type VersionChanges as Changes } from '../api'
+import { api, MAX_CHANGES_FOR_AI, MIN_CHANGES_FOR_AI, type VersionChanges as Changes } from '../api'
 import { ErrorText, Loading } from '../components/Status'
 import { useAsync } from '../useAsync'
 
@@ -30,7 +30,10 @@ export function VersionChanges({ versionId, onSummarized }: { versionId: number;
   }
 
   const canSummarize =
-    data.llm_enabled && data.summary === null && data.changes.length >= MIN_CHANGES_FOR_AI
+    data.llm_enabled &&
+    data.summary === null &&
+    data.changes.length >= MIN_CHANGES_FOR_AI &&
+    data.changes.length <= MAX_CHANGES_FOR_AI
 
   return (
     <div className="changes">

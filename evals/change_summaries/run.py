@@ -20,7 +20,12 @@ from typing import Any
 
 from evals.change_summaries.cases import Case, load_cases
 from evals.change_summaries.grade import METRICS, grade
-from project_desk.changes.llm_summary import PROMPT_VERSION, build_request
+from project_desk.changes.llm_summary import (
+    MAX_CHANGES_FOR_LLM,
+    MIN_CHANGES_FOR_LLM,
+    PROMPT_VERSION,
+    build_request,
+)
 from project_desk.config import Settings
 from project_desk.llm.client import LLMClient, LLMRequest, LLMResponse, OllamaClient
 
@@ -172,7 +177,12 @@ def main() -> None:
 
     settings = Settings()
     model = args.model or settings.llm_model
-    cases = load_cases(args.cases.split(","))[: args.limit]
+    # Only diffs the app would send to the model; the rest get grouped sentences from code.
+    cases = [
+        case
+        for case in load_cases(args.cases.split(","))
+        if MIN_CHANGES_FOR_LLM <= len(case.changes) <= MAX_CHANGES_FOR_LLM
+    ][: args.limit]
     out_dir = FLOW_DIR / args.variant
     pending = len(cases) * args.reps - len(_done(out_dir / "results.jsonl"))
     print(f"{len(cases)} cases x {args.reps} reps on {model} (local): {pending} calls")

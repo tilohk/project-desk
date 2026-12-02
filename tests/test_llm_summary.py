@@ -276,7 +276,7 @@ def test_small_and_huge_diffs_skip_the_llm() -> None:
     ]
 
     assert summarize(CHANGES[:3], CONTEXT, fake, model="m").reasons == ["fewer than 4 changes"]
-    assert summarize(huge, CONTEXT, fake, model="m").reasons == ["more than 150 changes"]
+    assert summarize(huge, CONTEXT, fake, model="m").reasons == ["more than 10 changes"]
     assert fake.requests == []
 
 

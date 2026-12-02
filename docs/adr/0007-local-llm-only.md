@@ -1,6 +1,6 @@
 # 0007. Local LLM only (Ollama)
 
-- **Status:** accepted; supersedes the model, cost and budget parts of ADR 0006
+- **Status:** accepted; supersedes the model, cost, budget and diff-size parts of ADR 0006
 - **Date:** 2026-12-01
 
 ## Context
@@ -62,3 +62,17 @@ With v2, diffs with up to 10 changes are almost always accepted. For longer diff
 **Decision: ship v6.** The lower acceptance against v2 is mostly stricter checks: v2 would have shown "5 tracks added" for 4 added tracks and 1 switched on. Rejected summaries fall back to the template, so the cost is readability, not correctness. Injection safety by construction is worth more than prompt wording that happens to hold.
 
 **Finding:** up to 10 changes the local model is reliable (about 75–83% accepted). Beyond that it groups by counting, and an 8B model counts badly however it is asked. Next step: long diffs get grouped sentences written in code ("Removed 4 clips: 'resampling' 2, 'drone' 1, 'lead' 1"), and the model is only used for short diffs.
+
+### Long diffs in code, the model for 4–10 changes (2026-12-02)
+
+The model is now only called for diffs of 4–10 changes (`MAX_CHANGES_FOR_LLM`, was 150). Every diff also gets **grouped sentences written in code**: one sentence per kind of change, with every name and number and totals computed in code ("Arrangement clips on 3 tracks, 4 removed: 'resampling' 2 removed, ..."). Same-named tracks are merged and moves into groups are grouped. On all 428 real save pairs this never failed; diffs over 10 changes read as 6 sentences on median (14 at most) instead of up to 74 lines. The context window shrank from 16k to 8k tokens, which is faster and leaves RAM for Live.
+
+The local eval cases were re-sampled to the new range (15 with 4–6 and 15 with 7–10 changes).
+
+| Prompt | Range | grounded | synthetic / local | injection | latency median / max |
+|---|---|---|---|---|---|
+| `summary-v6` | 4–10 changes | 0.84 | 0.91 / 0.82 | 1.00 | 15.0 s / 26.4 s |
+
+The remaining failures are all numbers the model counted itself (a device list of 12 called 13). The check rejects them, and the grouped sentences are shown instead.
+
+**Outcome of phase 2:** code writes the exact record for every diff; the local model adds a short readable summary where it is reliable, and only after the check has verified every id, name and number.
