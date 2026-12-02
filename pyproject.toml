@@ -19,6 +19,7 @@ dependencies = [
 
 [project.scripts]
 project-desk = "project_desk.cli:main"
+project-desk-check-take = "project_desk.takes.check:main"
 
 [build-system]
 requires = ["uv_build>=0.13.10,<0.14.0"]
