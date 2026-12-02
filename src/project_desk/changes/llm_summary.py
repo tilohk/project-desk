@@ -18,7 +18,7 @@ from project_desk.changes.diff import Change, FactValue
 from project_desk.changes.template import template_summary
 from project_desk.llm.client import LLMClient, LLMRequest, LLMResponse
 
-PROMPT_VERSION = "summary-v2"
+PROMPT_VERSION = "summary-v3"
 FEATURE = "change_summary"
 #: Fewer changes than this read fine as template sentences; no LLM call.
 MIN_CHANGES_FOR_LLM = 4
@@ -305,10 +305,10 @@ def _fact_numbers(value: FactValue) -> list[float]:
 
 def _allowed_numbers(changes: list[Change]) -> set[float]:
     """Numbers a point about these changes may contain: facts, numbers inside names, the
-    differences between from/to values, and how many changes the point covers, in total and
-    of each kind ("2 devices added and 4 removed")."""
-    allowed: set[float] = {float(len(changes))}
-    allowed.update(float(n) for n in Counter(change.kind for change in changes).values())
+    differences between from/to values, and how many changes of each kind the point covers
+    ("2 devices added and 4 removed"). The total is only one of those counts, so "5 tracks
+    added" fails for 4 added tracks and 1 switched on."""
+    allowed: set[float] = {float(n) for n in Counter(change.kind for change in changes).values()}
     for change in changes:
         if change.track:
             allowed.update(_numbers(change.track))

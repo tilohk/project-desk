@@ -101,11 +101,26 @@ def test_numbers_from_other_points_do_not_count() -> None:
 def test_numbers_inside_names_and_counts_are_allowed() -> None:
     ok = output(
         "Pad 2 added",
-        [("Two changes on 'Pad 2' with Pro-Q 4.", ["c2", "c3"]), ("2 more changes.", ["c1", "c4"])],
+        [("Two changes on 'Pad 2' with Pro-Q 4.", ["c2", "c3"]), ("Tempo and kick.", ["c1", "c4"])],
         headline_ids=["c2"],
     )
 
     assert check_summary(ok, CHANGES) == []
+
+
+def test_a_total_over_mixed_kinds_is_not_a_count() -> None:
+    # From a real run: 4 tracks added and 1 switched on, summarized as "5 tracks added".
+    added = [
+        Change(id=f"a{i}", kind=ChangeKind.TRACK_ADDED, track=name, facts={"track_kind": "midi"})
+        for i, name in enumerate(["dronelayer", "bell", "clicks", "birds"])
+    ]
+    changes = [*added, Change(id="e1", kind=ChangeKind.TRACK_ENABLED, track="tom")]
+    ids = [change.id for change in changes]
+    wrong = output("x", [("Added 5 tracks with devices.", ids)], headline_ids=ids)
+    right = output("x", [("Added 4 tracks and switched 'tom' on.", ids)], headline_ids=ids)
+
+    assert check_summary(wrong, changes) == ["point 1 has a number not in its changes: 5"]
+    assert check_summary(right, changes) == []
 
 
 def test_counts_per_kind_of_change_are_allowed() -> None:
