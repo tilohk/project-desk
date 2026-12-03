@@ -248,6 +248,27 @@ export interface Report {
   version_id: number | null
 }
 
+/** A technical fix (ADR 0013): an action from a fixed list, for open problems by id. */
+export interface Recommendation {
+  action: string
+  label: string
+  text: string
+  issue_ids: string[]
+  /** "Main", track names or sample names. */
+  targets: string[]
+}
+
+export interface Recommendations {
+  source: 'llm' | 'code'
+  items: Recommendation[]
+  problems: { id: string; source: 'set' | 'take'; issue: Issue }[]
+  reasons: string[]
+  can_ask: boolean
+  model: string
+  prompt_version: string
+  written_at: string | null
+}
+
 export type Assignment = 'auto' | 'manual' | 'unassigned' | 'reference'
 export interface Recording {
   id: number
@@ -371,4 +392,8 @@ export const api = {
     request<Suppression>('PATCH', `/suppressions/${id}`, changes),
   deleteSuppression: (id: number) => request<void>('DELETE', `/suppressions/${id}`),
   report: (projectId: number) => request<Report>('GET', `/projects/${projectId}/report`),
+  recommendations: (projectId: number) =>
+    request<Recommendations>('GET', `/projects/${projectId}/recommendations`),
+  askForRecommendations: (projectId: number) =>
+    request<Recommendations>('POST', `/projects/${projectId}/recommendations`),
 }

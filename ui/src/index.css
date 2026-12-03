@@ -633,7 +633,31 @@ ol.plain {
   font-size: 0.85em;
 }
 
-/* Report */
+/* Report and recommendations */
+.panel-header {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  gap: 0.75rem;
+  flex-wrap: wrap;
+}
+
+.panel-header h2 {
+  margin: 0;
+}
+
+.recommendation-items {
+  padding-left: 1.2rem;
+}
+
+.recommendation-items > li {
+  margin-bottom: 0.6rem;
+}
+
+.recommendation-items details {
+  font-size: 0.85em;
+}
+
 .report td:nth-child(n + 2) {
   white-space: nowrap;
 }

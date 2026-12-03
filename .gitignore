@@ -41,6 +41,7 @@ ui/dist/
 # Local results of the removed change-summary and report evals (may contain names from my projects)
 /.claude/hillclimb/change_summaries/
 /.claude/hillclimb/mix_report/
+/.claude/hillclimb/recommendations/
 /.claude/hillclimb/**/traces/
 /.claude/hillclimb/**/report.html
 /.claude/hillclimb/**/state.json

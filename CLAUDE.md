@@ -18,7 +18,15 @@ All tools run through `uv`; never use the system Python (3.9).
 | Check a recorded take (sidecar + WAV header) | `uv run project-desk-check-take path/to/take-….json` |
 | Parser check against my real library (local only) | `PROJECT_DESK_REAL_LIBRARY="/path/to/projects" uv run pytest tests/test_als_real_library.py` |
 
-Evals: none right now. The change-summary eval (ADR 0008) and the report eval (ADR 0012) were removed with their features. The report eval's runner (`evals/mix_report/`: cases built with the real rules, a `code` baseline variant, resume, errors kept out of scores, gates) is in the git history of the phase 6 PR and is the template for the phase 7 recommendations eval.
+Evals (the local model must be running: `ollama serve`):
+
+| Task | Command |
+|---|---|
+| Recommendations eval on the local model | `uv run python -m evals.recommendations.run --variant <name>` |
+| Same cases, graded on the code baseline | `uv run python -m evals.recommendations.run --variant code` |
+| Case sheet to write the expected fixes from | `uv run python -m evals.recommendations.sheet > evals/recommendations/CASES.md` |
+
+Results go to `.claude/hillclimb/recommendations/<variant>/` (not committed); re-running resumes, server errors are kept out of scores, and the summary checks the gates and compares with the `code` variant (`evals/recommendations/run.py`). The expected fixes in `evals/recommendations/expected.toml` are written by me, never generated (ADR 0013). The removed change-summary (ADR 0008) and report (ADR 0012) evals are in git history.
 
 Web UI (in `ui/`, Node version pinned in `mise.toml`):
 
@@ -45,7 +53,9 @@ Before saying a change is done, run format, lint, mypy and tests (and the UI che
   - `analysis/` audio measurements (streaming, numpy/scipy), `thresholds.toml`, and the audio rules that turn measurements into issues (ADR 0011)
   - `recordings.py` registers takes from the inbox, measures them and matches them to projects
   - `takes/` the sidecar contract for recordings from audio_monitor and the take check (ADR 0010)
-  - `llm/` client interface (local Ollama implementation) and run logging, for the phase 7 recommendations
+  - `llm/` client interface (local Ollama implementation) and run logging
+  - `recommend/` technical fixes (ADR 0013): the action list and the baseline per rule (`actions.py`), facts with roles and placeholders instead of names (`facts.py`), the model's recommendations and their grounding check (`llm.py`), gathering from the database (`service.py`)
+- `evals/recommendations/` cases built with the real rules, my expected fixes, graders, runner and case sheet
 - `ui/` — React + TypeScript web UI (Vite)
 - `tests/` — pytest tests; `tests/als_builder.py` builds synthetic Live Sets and `tests/synthetic_audio.py` synthetic problem audio (real sets and audio are never committed)
 - `schemas/` — JSON Schemas generated from Pydantic models (regenerate with `uv run python -m project_desk.takes.sidecar > schemas/take-sidecar.v1.json`)
@@ -60,7 +70,7 @@ Before saying a change is done, run format, lint, mypy and tests (and the UI che
 - **Every LLM feature** has an output schema, a grounding check in code, a fallback without the LLM, and an eval set. No LLM feature is done without all four. Features depend on `LLMClient`, never on the SDK directly; tests use `tests/fake_llm.py` and never call the API.
 - **Changing a prompt, schema, model or grounding rule** bumps that feature's `PROMPT_VERSION` and needs an eval run before merging.
 - **An LLM feature must beat code.** If an eval shows code does the job as well, remove the LLM (ADR 0008).
-- **No creative suggestions.** Reports describe measurements and differences from references only. Recommendations (phase 7) may only propose a technical fix for a measured issue, toward its threshold; never taste, genre or arrangement (ADR 0012).
+- **No creative suggestions.** Reports describe measurements and differences from references only. Recommendations may only propose a technical fix for a measured issue, from the fixed action list, toward its threshold; never taste, genre or arrangement (ADR 0012, 0013).
 - **Untrusted input:** `.als` files, track and clip names, notes, and files in the recording inbox are untrusted. Parse with size limits and `defusedxml`; never put them in a prompt without clear separation as data. Prefer not sending them at all: replace names with placeholders and restore them in code (ADR 0007).
 - **Local only:** the server binds to loopback addresses and the LLM is a local Ollama server on a loopback URL (both enforced in `config.py`). No project data, audio or text leaves the machine; there is no cloud LLM (ADR 0007).
 - **Never commit** audio, `.als` files, real project data or secrets. `.gitignore` and the gitleaks hook enforce this.
