@@ -28,7 +28,6 @@ from project_desk.api.security import LocalRequestGuard, allowed_origins_for
 from project_desk.config import Settings
 from project_desk.db.session import create_db_engine, make_session_factory, migrate
 from project_desk.importer import Importer
-from project_desk.llm.client import OllamaClient
 from project_desk.recordings import RecordingImporter
 from project_desk.watcher import InboxWatcher, SetWatcher
 
@@ -59,8 +58,6 @@ def create_app(settings: Settings | None = None, *, web_dir: Path = WEB_DIR) -> 
         session_factory = make_session_factory(engine)
         importer = Importer(session_factory, settings.roots)
         app.state.session_factory = session_factory
-        app.state.settings = settings
-        app.state.llm_client = OllamaClient(settings.ollama_url)
         app.state.importer = importer
         recording_importer = RecordingImporter(
             session_factory, settings.inbox, timedelta(hours=settings.recording_match_hours)

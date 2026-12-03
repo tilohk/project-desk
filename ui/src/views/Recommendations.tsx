@@ -1,64 +1,26 @@
-import { useState } from 'react'
-import { api, type Recommendations as Data } from '../api'
-import { ErrorText, Loading } from '../components/Status'
-import { formatDate } from '../format'
+import { api } from '../api'
+import { Loading } from '../components/Status'
 import { useAsync } from '../useAsync'
 
-const REASON_LABELS: Record<string, string> = {
-  'not asked yet': 'Fixes written in code, one per problem.',
-}
-
 /**
- * Technical fixes for the open problems (ADR 0013): the baseline written in code, or the local
- * model's recommendations once they passed every check in code.
+ * Technical fixes for the open problems, written in code (ADR 0013): each from a fixed list of
+ * actions, on the tracks whose role and devices make them the likely source.
  */
 export function Recommendations({ projectId }: { projectId: number }) {
-  const state = useAsync(() => api.recommendations(projectId), `recommendations:${projectId}`)
-  const [asked, setAsked] = useState<Data>()
-  const [asking, setAsking] = useState(false)
-  const [error, setError] = useState<string>()
-
-  async function ask() {
-    setAsking(true)
-    setError(undefined)
-    try {
-      setAsked(await api.askForRecommendations(projectId))
-    } catch (reason) {
-      setError(reason instanceof Error ? reason.message : String(reason))
-    } finally {
-      setAsking(false)
-    }
-  }
-
   // The page remounts this panel when an artistic choice changes the problems.
-  const data = asked ?? state.data
+  const state = useAsync(() => api.recommendations(projectId), `recommendations:${projectId}`)
+  const data = state.data
   if (!data) return <Loading state={state} />
   if (data.problems.length === 0) return null
 
   const byId = new Map(data.problems.map((p) => [p.id, p.issue]))
-  const note =
-    data.source === 'llm'
-      ? `Recommended by ${data.model} on this machine${data.written_at ? `, ${formatDate(data.written_at)}` : ''}. Every action, target and number was checked against the facts.`
-      : data.reasons[0] === 'not asked yet'
-        ? REASON_LABELS['not asked yet']
-        : `The model’s recommendations are not shown: ${data.reasons.join('; ')}.`
-
   return (
     <div className="panel recommendations">
-      <header className="panel-header">
-        <h2>Recommendations</h2>
-        {data.can_ask && (
-          <button type="button" onClick={() => void ask()} disabled={asking}>
-            {asking
-              ? 'Asking… (up to a few minutes)'
-              : data.source === 'llm'
-                ? 'Ask again'
-                : 'Ask the local model'}
-          </button>
-        )}
-      </header>
-      <ErrorText error={error} />
-      <p className="muted changes-note">{note}</p>
+      <h2>Recommendations</h2>
+      <p className="muted changes-note">
+        Technical fixes for the open problems, from a fixed list of actions. Only the main output
+        is measured: tracks are picked by their role and devices.
+      </p>
       <ol className="recommendation-items">
         {data.items.map((item, index) => (
           <li key={index}>

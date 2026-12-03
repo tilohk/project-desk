@@ -259,14 +259,8 @@ export interface Recommendation {
 }
 
 export interface Recommendations {
-  source: 'llm' | 'code'
   items: Recommendation[]
   problems: { id: string; source: 'set' | 'take'; issue: Issue }[]
-  reasons: string[]
-  can_ask: boolean
-  model: string
-  prompt_version: string
-  written_at: string | null
 }
 
 export type Assignment = 'auto' | 'manual' | 'unassigned' | 'reference'
@@ -394,6 +388,4 @@ export const api = {
   report: (projectId: number) => request<Report>('GET', `/projects/${projectId}/report`),
   recommendations: (projectId: number) =>
     request<Recommendations>('GET', `/projects/${projectId}/recommendations`),
-  askForRecommendations: (projectId: number) =>
-    request<Recommendations>('POST', `/projects/${projectId}/recommendations`),
 }

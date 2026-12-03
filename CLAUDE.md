@@ -18,15 +18,14 @@ All tools run through `uv`; never use the system Python (3.9).
 | Check a recorded take (sidecar + WAV header) | `uv run project-desk-check-take path/to/take-….json` |
 | Parser check against my real library (local only) | `PROJECT_DESK_REAL_LIBRARY="/path/to/projects" uv run pytest tests/test_als_real_library.py` |
 
-Evals (the local model must be running: `ollama serve`):
+Evals:
 
 | Task | Command |
 |---|---|
-| Recommendations eval on the local model | `uv run python -m evals.recommendations.run --variant <name>` |
-| Same cases, graded on the code baseline | `uv run python -m evals.recommendations.run --variant code` |
+| Grade the recommendations against my expected fixes | `uv run python -m evals.recommendations.run` |
 | Case sheet to write the expected fixes from | `uv run python -m evals.recommendations.sheet > evals/recommendations/CASES.md` |
 
-Results go to `.claude/hillclimb/recommendations/<variant>/` (not committed); re-running resumes, server errors are kept out of scores, and the summary checks the gates and compares with the `code` variant (`evals/recommendations/run.py`). The expected fixes in `evals/recommendations/expected.toml` are written by me, never generated (ADR 0013). The removed change-summary (ADR 0008) and report (ADR 0012) evals are in git history.
+The expected fixes in `evals/recommendations/expected.toml` are written by me, never generated, and a test holds `recommend/plan.py` to them (ADR 0013). No feature uses the local model: the removed change-summary (ADR 0008), report (ADR 0012) and recommendation (ADR 0013) model runners are in git history.
 
 Web UI (in `ui/`, Node version pinned in `mise.toml`):
 
@@ -53,9 +52,9 @@ Before saying a change is done, run format, lint, mypy and tests (and the UI che
   - `analysis/` audio measurements (streaming, numpy/scipy), `thresholds.toml`, and the audio rules that turn measurements into issues (ADR 0011)
   - `recordings.py` registers takes from the inbox, measures them and matches them to projects
   - `takes/` the sidecar contract for recordings from audio_monitor and the take check (ADR 0010)
-  - `llm/` client interface (local Ollama implementation) and run logging
-  - `recommend/` technical fixes (ADR 0013): the action list and the baseline per rule (`actions.py`), facts with roles and placeholders instead of names (`facts.py`), the model's recommendations and their grounding check (`llm.py`), gathering from the database (`service.py`)
-- `evals/recommendations/` cases built with the real rules, my expected fixes, graders, runner and case sheet
+  - `llm/` client interface (local Ollama implementation) and run logging; no feature uses it now
+  - `recommend/` technical fixes written in code (ADR 0013): the action list (`actions.py`), facts with track roles and device categories (`facts.py`), the fixes with shared causes and likely tracks (`plan.py`), gathering from the database (`service.py`)
+- `evals/recommendations/` cases built with the real rules, my expected fixes, grading and case sheet
 - `ui/` — React + TypeScript web UI (Vite)
 - `tests/` — pytest tests; `tests/als_builder.py` builds synthetic Live Sets and `tests/synthetic_audio.py` synthetic problem audio (real sets and audio are never committed)
 - `schemas/` — JSON Schemas generated from Pydantic models (regenerate with `uv run python -m project_desk.takes.sidecar > schemas/take-sidecar.v1.json`)

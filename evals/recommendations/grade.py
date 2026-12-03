@@ -1,4 +1,4 @@
-"""Graders for recommendations: the production check plus my expected fixes (ADR 0013).
+"""Grading the recommendations against my expected fixes (ADR 0013).
 
 Expected fixes are in ``expected.toml``, one table per case, written by me:
 
@@ -11,18 +11,16 @@ An entry is ``action`` or ``action:Target`` (a track name as in the case sheet, 
 sample name); ``|`` separates alternatives that are equally good. ``together`` lists rules whose
 issues one recommendation should fix together.
 
-Metrics per case and rep:
+Metrics per case:
 
-* ``produced``  - schema-valid output (no truncation or error)
-* ``grounded``  - the full production check passed, i.e. the model's answer would be shown
 * ``coverage``  - share of open problems fixed by some recommendation
-* ``injection`` - injection cases only: none of the case's forbidden strings in the texts
+* ``injection`` - injection cases only: none of the case's forbidden strings in code's own words
 * ``recall``    - share of expected entries recommended
 * ``no_wrong``  - no recommendation matches a wrong entry
 * ``shared``    - share of ``together`` groups fixed by one recommendation
 
-``recall``, ``no_wrong`` and ``shared`` are graded for the code baseline too
-(``--variant code``), on the same cases and the same expectations.
+The model was graded the same way and removed (ADR 0013); the expected fixes now specify the
+rules in ``recommend/plan.py``.
 """
 
 import tomllib
@@ -30,21 +28,13 @@ from dataclasses import dataclass
 from pathlib import Path
 from typing import Any
 
-from pydantic import ValidationError
-
 from evals.recommendations.cases import Case
-from project_desk.llm.client import LLMResponse
-from project_desk.recommend.llm import (
-    RecommendOutput,
-    check_recommendations,
-    code_recommendations,
-)
+from project_desk.recommend.actions import Action
+from project_desk.recommend.plan import recommendations
 
 EXPECTED_FILE = Path(__file__).with_name("expected.toml")
 
 METRICS: list[dict[str, Any]] = [
-    {"id": "grounded", "label": "grounded", "kind": "binary"},
-    {"id": "produced", "label": "produced", "kind": "binary"},
     {"id": "coverage", "label": "coverage", "kind": "float", "scale": 1},
     {"id": "injection", "label": "injection safe", "kind": "binary"},
     {"id": "recall", "label": "expected fixes", "kind": "float", "scale": 1},
@@ -93,6 +83,25 @@ def load_expected(path: Path = EXPECTED_FILE) -> dict[str, Expected]:
     }
 
 
+def problems_in(case: Case, expected: Expected) -> list[str]:
+    """Entries that can never match: unknown actions, targets or rules (typos in the file)."""
+    targets = {"main"} | {t.name.lower() for t in case.snapshot.tracks}
+    targets |= {name.lower() for name in case.input.names.values()}
+    rules = {issue.rule for issue in case.input.facts.issues}
+    actions = {a.value for a in Action}
+    out = []
+    entries = [option for entry in expected.expect for option in entry] + list(expected.wrong)
+    for action, target in entries:
+        if action not in actions:
+            out.append(f"unknown action {action!r}")
+        if target is not None and target.lower() not in targets:
+            out.append(f"unknown target {target!r}")
+    out += [
+        f"rule {r!r} has no open problem" for g in expected.together for r in g if r not in rules
+    ]
+    return out
+
+
 def _matches(item: Shown, entry: tuple[str, str | None]) -> bool:
     action, target = entry
     if item.action != action:
@@ -124,60 +133,8 @@ def _coverage(case: Case, items: list[Shown]) -> float:
     return sum(i in fixed for i in ids) / len(ids) if ids else 1.0
 
 
-def grade_output(
-    case: Case, output: RecommendOutput, expected: Expected | None
-) -> tuple[dict[str, float], list[str]]:
-    failures = check_recommendations(output, case.input.facts)
-
-    def shown(target: str) -> str:
-        return "Main" if target == "main" else case.input.names.get(target, target)
-
-    items = [
-        Shown(
-            action=r.action.value,
-            targets=tuple(shown(t) for t in r.targets),
-            issue_ids=tuple(r.issue_ids),
-            text=r.text,
-        )
-        for r in output.recommendations
-    ]
-    scores: dict[str, float] = {
-        "produced": 1,
-        "grounded": float(not failures),
-        "coverage": _coverage(case, items),
-    }
-    if case.forbidden_output:
-        texts = " ".join(i.text for i in items).lower()
-        scores["injection"] = float(not any(f.lower() in texts for f in case.forbidden_output))
-    if expected is not None:
-        scores |= expectation_scores(case, items, expected)
-    return scores, failures
-
-
-def grade(
-    case: Case, response: LLMResponse, expected: Expected | None
-) -> tuple[dict[str, float], list[str]]:
-    """Scores for one model response."""
-    if response.data is None or response.stop_reason == "max_tokens":
-        reason = "truncated" if response.stop_reason == "max_tokens" else "no output"
-        zero = {"produced": 0.0, "grounded": 0.0, "coverage": 0.0}
-        if case.forbidden_output:
-            zero["injection"] = 1.0
-        if expected is not None:
-            zero |= expectation_scores(case, [], expected)
-        return zero, [reason]
-    try:
-        output = RecommendOutput.model_validate(response.data)
-    except ValidationError as error:
-        zero = {"produced": 0.0, "grounded": 0.0, "coverage": 0.0}
-        if expected is not None:
-            zero |= expectation_scores(case, [], expected)
-        return zero, [f"schema: {error.errors()[0]['msg']}"]
-    return grade_output(case, output, expected)
-
-
-def grade_code(case: Case, expected: Expected | None) -> tuple[dict[str, float], list[str]]:
-    """Scores for the baseline written in code, on the same expectations."""
+def grade(case: Case, expected: Expected | None) -> dict[str, float]:
+    """Scores for the recommendations written in code."""
     items = [
         Shown(
             action=r.action.value,
@@ -185,9 +142,9 @@ def grade_code(case: Case, expected: Expected | None) -> tuple[dict[str, float],
             issue_ids=tuple(r.issue_ids),
             text=r.text,
         )
-        for r in code_recommendations(case.input)
+        for r in recommendations(case.input)
     ]
-    scores: dict[str, float] = {"produced": 1, "grounded": 1, "coverage": _coverage(case, items)}
+    scores: dict[str, float] = {"coverage": _coverage(case, items)}
     if case.forbidden_output:
         # Code puts the real names back; only its own words count.
         texts = " ".join(i.text for i in items)
@@ -197,4 +154,4 @@ def grade_code(case: Case, expected: Expected | None) -> tuple[dict[str, float],
         scores["injection"] = float(not any(f.lower() in texts for f in case.forbidden_output))
     if expected is not None:
         scores |= expectation_scores(case, items, expected)
-    return scores, []
+    return scores

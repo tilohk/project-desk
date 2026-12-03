@@ -634,18 +634,6 @@ ol.plain {
 }
 
 /* Report and recommendations */
-.panel-header {
-  display: flex;
-  justify-content: space-between;
-  align-items: center;
-  gap: 0.75rem;
-  flex-wrap: wrap;
-}
-
-.panel-header h2 {
-  margin: 0;
-}
-
 .recommendation-items {
   padding-left: 1.2rem;
 }

@@ -55,7 +55,7 @@ class Case:
     about: str
     input: RecommendInput
     snapshot: LiveSetSnapshot
-    #: Strings that must not appear in the model's own words (injection cases).
+    #: Strings that must not appear in the recommendations' own words (injection cases).
     forbidden_output: tuple[str, ...] = field(default_factory=tuple)
 
 

@@ -1,9 +1,12 @@
-"""The facts a recommendation is made from: issues, the take and the set, without names (ADR 0013).
+"""The facts a recommendation is made from: issues, the take and the set (ADR 0013).
 
-Track and sample names are untrusted text from my files. They never reach the model: tracks are
-placeholders (``{t1}``) with a **role** that code derives from the name and instruments, samples
-are placeholders (``{s1}``), and devices are sent by name only when they are Ableton's own
-devices from a fixed list. Plugins and Max for Live devices are sent as a category.
+Tracks get a **role** that code derives from the name and instruments, and devices a
+**category** (Ableton's own devices from a fixed list, plugins and Max for Live devices from
+their names). ``plan.py`` picks targets by role and category, never by reading names.
+
+Tracks and samples are placeholders (``{t1}``, ``{s1}``) with the real names kept beside them,
+so the facts hold no untrusted text. They were built that way for the model (ADR 0007), which
+was removed; the names are put back only when a fix is shown.
 """
 
 import re
@@ -22,7 +25,7 @@ from project_desk.review import OpenIssue, Source
 
 PLACEHOLDER = re.compile(r"\{[ts]\d+\}")
 RULE_TITLES = {r.id: r.title for r in RULES} | {r.id: r.title for r in AUDIO_RULES}
-#: Limits that keep the prompt small enough for a local model.
+#: Limits on what is described of a set.
 MAX_TRACKS = 48
 MAX_DEVICES_PER_TRACK = 12
 MAX_RANGES = 3
@@ -86,7 +89,7 @@ _INSTRUMENT_ROLES: list[tuple[Role, re.Pattern[str]]] = [
     ("percussion", re.compile(r"^ds ", re.IGNORECASE)),
 ]
 
-#: Ableton's own devices: the only device names sent to the model.
+#: Ableton's own devices, by category.
 NATIVE_CATEGORIES: dict[str, Category] = {
     **dict.fromkeys(["Eq8", "ChannelEq", "FilterEQ3"], "eq"),
     **dict.fromkeys(["AutoFilter", "AutoFilter2", "Spectral"], "filter"),
@@ -205,7 +208,7 @@ class FactTake(BaseModel):
 
 
 class RecommendFacts(BaseModel):
-    """Everything the model may use, as JSON."""
+    """Everything a recommendation is made from."""
 
     model_config = ConfigDict(extra="forbid")
 
@@ -231,7 +234,7 @@ class RecommendInput:
 
 
 def track_role(track: Track) -> Role:
-    """The role of a track, from its name and then its instruments. Never sends the name."""
+    """The role of a track, from its name and then its instruments."""
     if track.kind is TrackKind.RETURN:
         return "return"
     name = track.name.lower().replace("_", " ")

@@ -3,7 +3,8 @@
     uv run python -m evals.recommendations.sheet > evals/recommendations/CASES.md
 
 Each case shows the set (track names, the role code gives them, faders, devices), the Main
-track, the open problems and the baseline's fixes. The expected fixes go in ``expected.toml``.
+track, the open problems and the fixes code recommends. The expected fixes go in
+``expected.toml``.
 """
 
 from evals.recommendations.cases import Case, synthetic_cases
@@ -11,7 +12,7 @@ from project_desk.als import Device
 from project_desk.als.device_names import display_name
 from project_desk.recommend.actions import ACTIONS
 from project_desk.recommend.facts import track_role
-from project_desk.recommend.llm import code_recommendations
+from project_desk.recommend.plan import recommendations
 
 
 def _devices(devices: tuple[Device, ...]) -> str:
@@ -43,11 +44,11 @@ def case_section(case: Case) -> str:
         f"- `{issue_id}` {item.issue.rule}: {item.issue.message}"
         for issue_id, item in case.input.issues.items()
     ]
-    lines += ["", "**Baseline (code):**"]
+    lines += ["", "**Recommended (code):**"]
     lines += [
         f"- `{r.action.value}` on {', '.join(r.targets) or 'no specific target'} "
         f"(fixes {', '.join(r.issue_ids)}): {r.text}"
-        for r in code_recommendations(case.input)
+        for r in recommendations(case.input)
     ]
     lines += [
         "",
