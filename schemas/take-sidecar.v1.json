@@ -1,0 +1,172 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://github.com/tilohk/project-desk/schemas/take-sidecar.v1.json",
+  "title": "audio_monitor take sidecar, contract v1",
+  "$defs": {
+    "ClipEvent": {
+      "additionalProperties": false,
+      "description": "A run of samples at or above 0 dBFS, as measured live while recording.",
+      "properties": {
+        "t_s": {
+          "description": "Start of the clip run, seconds from the take start",
+          "minimum": 0,
+          "title": "T S",
+          "type": "number"
+        },
+        "peak_db": {
+          "description": "Highest sample in the run, dBFS",
+          "maximum": 60,
+          "minimum": 0,
+          "title": "Peak Db",
+          "type": "number"
+        }
+      },
+      "required": [
+        "t_s",
+        "peak_db"
+      ],
+      "title": "ClipEvent",
+      "type": "object"
+    },
+    "LiveMetrics": {
+      "additionalProperties": false,
+      "description": "Numbers audio_monitor measured while recording. Display only: the platform's own analysis\nproduces the official values (PLAN \u00a76.5).",
+      "properties": {
+        "integrated_lufs": {
+          "anyOf": [
+            {
+              "maximum": 30,
+              "minimum": -200,
+              "type": "number"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "description": "Gated integrated loudness of the take; null when silent",
+          "title": "Integrated Lufs"
+        },
+        "max_sample_peak_db": {
+          "anyOf": [
+            {
+              "maximum": 60,
+              "minimum": -400,
+              "type": "number"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "description": "Highest absolute sample, dBFS; null when silent",
+          "title": "Max Sample Peak Db"
+        },
+        "clip_events": {
+          "items": {
+            "$ref": "#/$defs/ClipEvent"
+          },
+          "maxItems": 256,
+          "title": "Clip Events",
+          "type": "array"
+        }
+      },
+      "required": [
+        "integrated_lufs",
+        "max_sample_peak_db",
+        "clip_events"
+      ],
+      "title": "LiveMetrics",
+      "type": "object"
+    }
+  },
+  "additionalProperties": false,
+  "description": "Contract v1 for ``take-*.json``.",
+  "properties": {
+    "schema_version": {
+      "const": 1,
+      "title": "Schema Version",
+      "type": "integer"
+    },
+    "take_id": {
+      "format": "uuid",
+      "title": "Take Id",
+      "type": "string"
+    },
+    "source": {
+      "enum": [
+        "ableton",
+        "system"
+      ],
+      "title": "Source",
+      "type": "string"
+    },
+    "started_at": {
+      "format": "date-time",
+      "title": "Started At",
+      "type": "string"
+    },
+    "duration_s": {
+      "maximum": 1801,
+      "minimum": 0,
+      "title": "Duration S",
+      "type": "number"
+    },
+    "sample_rate": {
+      "maximum": 384000,
+      "minimum": 8000,
+      "title": "Sample Rate",
+      "type": "integer"
+    },
+    "channels": {
+      "const": 2,
+      "title": "Channels",
+      "type": "integer"
+    },
+    "format": {
+      "const": "wav-f32",
+      "title": "Format",
+      "type": "string"
+    },
+    "audio_file": {
+      "maxLength": 64,
+      "pattern": "^take-\\d{4}-\\d{2}-\\d{2}T\\d{6}Z(-\\d{1,3})?\\.wav$",
+      "title": "Audio File",
+      "type": "string"
+    },
+    "frames": {
+      "description": "Frames in the WAV data chunk",
+      "minimum": 0,
+      "title": "Frames",
+      "type": "integer"
+    },
+    "dropped_frames": {
+      "description": "Frames lost because the writer fell behind; the take has gaps if > 0",
+      "minimum": 0,
+      "title": "Dropped Frames",
+      "type": "integer"
+    },
+    "live_metrics": {
+      "$ref": "#/$defs/LiveMetrics"
+    },
+    "app_version": {
+      "pattern": "^[0-9A-Za-z.+-]{1,32}$",
+      "title": "App Version",
+      "type": "string"
+    }
+  },
+  "required": [
+    "schema_version",
+    "take_id",
+    "source",
+    "started_at",
+    "duration_s",
+    "sample_rate",
+    "channels",
+    "format",
+    "audio_file",
+    "frames",
+    "dropped_frames",
+    "live_metrics",
+    "app_version"
+  ],
+  "type": "object"
+}

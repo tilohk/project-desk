@@ -136,7 +136,8 @@ Checks create the same **Issue** objects as audio analysis, so they share the sa
 
 ### 6.5 Recording in audio_monitor (Swift)
 
-- A **Record analysis take** item in the menu and context menu, plus a hotkey. A visible recording indicator in the bar.
+- A **Record analysis take** item in the menu and context menu, plus a hotkey (⌃⌥⌘R). A visible recording indicator in the bar.
+- Built in phase 4; the details and the final contract are in ADR 0010.
 - The code that receives Ableton's audio (the IO proc) copies samples into a second lock-free ring buffer. No file access, allocation or locks on that thread.
 - A writer thread writes a 32-bit float WAV at the tap's sample rate. On stop, it finishes the file and writes the sidecar JSON.
 - Files go to the configured inbox, first as `.partial`, then renamed when complete, so the platform never reads a half-written file.
@@ -156,6 +157,7 @@ Checks create the same **Issue** objects as audio analysis, so they share the sa
   "channels": 2,
   "format": "wav-f32",
   "audio_file": "take-2026-12-01T143210Z.wav",
+  "frames": 10195200,
   "dropped_frames": 0,
   "live_metrics": {
     "integrated_lufs": -9.8,
@@ -166,7 +168,7 @@ Checks create the same **Issue** objects as audio analysis, so they share the sa
 }
 ```
 
-The JSON format has a schema file in this repo. The platform rejects unknown major versions. `live_metrics` is only for display: the official numbers come from the platform's own analysis.
+The JSON format has a schema file in this repo (`schemas/take-sidecar.v1.json`, generated from the Pydantic model). The platform rejects any other `schema_version`, unknown fields and file names with paths. `frames` lets the platform check the WAV header against the sidecar without reading audio (`project-desk-check-take`). `live_metrics` is only for display: the official numbers come from the platform's own analysis.
 
 ### 6.6 Matching recordings to projects
 
@@ -272,7 +274,7 @@ Each phase ends with something working and a short write-up.
 | **1. Project registry** ✅ | Watcher, safe `.als` parser, version store, database, API, minimal UI; notes, tags, releases | My real Ableton folder shows up correctly with metadata; parser fuzz tests pass (done: 77 sets, 504 versions, 0 failures) |
 | **2. Change summaries** ✅ | Structural diff, grouped sentences in code. LLM summaries were built and evaluated, then removed (ADR 0008) | Every version shows what changed; eval decided the LLM's role |
 | **3. Project checks** ✅ | Rule engine and first rules, shared Issue model | Each rule tested; issues visible in the UI |
-| **4. Recording (audio_monitor)** | Record button, writer thread, WAV + sidecar, self-test, schema in this repo | A take of a real session arrives in the inbox with valid JSON; no audio dropouts at normal load |
+| **4. Recording (audio_monitor)** ✅ | Record button, writer thread, WAV + sidecar, self-test, schema in this repo | A take of a real session arrives in the inbox with valid JSON; no audio dropouts at normal load (done: a 43.6 s take of a Live session passed `project-desk-check-take` with 0 dropped frames) |
 | **5. Audio analysis** | Inbox watcher, matching to projects, analysis, synthetic test files, references, trends | All synthetic problems detected correctly |
 | **6. Recommendations** | Suppression rules ("artistic choice"), LLM report with checks, UI | Suppressed issues never appear in reports; "worse than accepted" works; report test set passes |
 | **7. AI tag suggestions** | Suggestions with accept / reject, scoring from my history | Precision and recall measured |

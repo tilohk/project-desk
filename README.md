@@ -4,7 +4,7 @@ A local-first platform that keeps track of my Ableton Live projects: what change
 
 It is also a case study in integrating AI into real workflows with a focus on security, quality measurement and AI-assisted development. See [the plan](docs/PLAN.md), the [decision records](docs/adr/) and the [threat model](docs/threat-model.md).
 
-**Status:** phase 3 (project checks) — every project shows technical issues found in its latest save: missing samples, gain on the main and track faders, a missing limiter once the project is in mixing, and switched-off or empty tracks ([ADR 0009](docs/adr/0009-project-checks.md)). Every version shows what changed since the previous save, as one sentence per kind of change. An AI summary of the changes was built, evaluated and removed ([ADR 0008](docs/adr/0008-drop-ai-change-summaries.md)).
+**Status:** phase 4 (recording) — audio_monitor records analysis takes (32-bit float WAV plus a JSON sidecar) into an inbox folder, and `project-desk-check-take` validates them against the contract ([ADR 0010](docs/adr/0010-recording-take-contract.md)). Phase 3: every project shows technical issues found in its latest save: missing samples, gain on the main and track faders, a missing limiter once the project is in mixing, and switched-off or empty tracks ([ADR 0009](docs/adr/0009-project-checks.md)). Every version shows what changed since the previous save, as one sentence per kind of change. An AI summary of the changes was built, evaluated and removed ([ADR 0008](docs/adr/0008-drop-ai-change-summaries.md)).
 
 ## Running it
 

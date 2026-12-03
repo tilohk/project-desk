@@ -15,6 +15,7 @@ All tools run through `uv`; never use the system Python (3.9).
 | Type check | `uv run mypy` |
 | Tests with coverage | `uv run pytest --cov` |
 | All pre-commit hooks | `uv run pre-commit run --all-files` |
+| Check a recorded take (sidecar + WAV header) | `uv run project-desk-check-take path/to/take-….json` |
 | Parser check against my real library (local only) | `PROJECT_DESK_REAL_LIBRARY="/path/to/projects" uv run pytest tests/test_als_real_library.py` |
 
 Evals: none right now. The change-summary eval was removed with the feature (ADR 0008); its runner design (results in `.claude/hillclimb/`, resume by case and rep, errors kept out of scores) is in the git history and is the template for the phase 6 report eval.
@@ -40,9 +41,11 @@ Before saying a change is done, run format, lint, mypy and tests (and the UI che
   - `api/` routers, schemas, queries, and `security.py` (Host/Origin checks, CSP)
   - `changes/` structural diff and grouped sentences (no LLM)
   - `checks/` rules on a set (one function and test per rule) and the shared `Issue` model
+  - `takes/` the sidecar contract for recordings from audio_monitor and the take check (ADR 0010)
   - `llm/` client interface (local Ollama implementation) and run logging, for the phase 6 report
 - `ui/` — React + TypeScript web UI (Vite)
 - `tests/` — pytest tests; `tests/als_builder.py` builds synthetic Live Sets (real sets are never committed)
+- `schemas/` — JSON Schemas generated from Pydantic models (regenerate with `uv run python -m project_desk.takes.sidecar > schemas/take-sidecar.v1.json`)
 - `docs/PLAN.md` — the plan and phases
 - `docs/adr/` — architecture decision records
 - `docs/threat-model.md` — threats and mitigations; update it when a feature adds an input, output or integration
