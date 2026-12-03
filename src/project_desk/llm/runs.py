@@ -25,6 +25,28 @@ def runs_today(session: Session) -> dict[LLMRunStatus, int]:
     return {row[0]: row[1] for row in rows}
 
 
+def input_hash(request: LLMRequest) -> str:
+    """Identifies a request: same model, prompt and input give the same hash."""
+    return hashlib.sha256((request.model + request.system + request.user).encode()).hexdigest()
+
+
+def latest_ok_run(
+    session: Session, *, feature: str, prompt_version: str, request: LLMRequest
+) -> LLMRun | None:
+    """The last accepted answer to exactly this request, so it is not asked again."""
+    return session.scalars(
+        select(LLMRun)
+        .where(
+            LLMRun.feature == feature,
+            LLMRun.prompt_version == prompt_version,
+            LLMRun.input_hash == input_hash(request),
+            LLMRun.status == LLMRunStatus.OK,
+        )
+        .order_by(LLMRun.id.desc())
+        .limit(1)
+    ).first()
+
+
 def record_run(
     session: Session,
     *,
@@ -39,9 +61,7 @@ def record_run(
         feature=feature,
         model=request.model,
         prompt_version=prompt_version,
-        input_hash=hashlib.sha256(
-            (request.model + request.system + request.user).encode()
-        ).hexdigest(),
+        input_hash=input_hash(request),
         input_text=request.user,
         output_text=response.text,
         status=status,

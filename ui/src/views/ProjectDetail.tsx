@@ -26,12 +26,16 @@ import { links } from '../router'
 import { useAsync } from '../useAsync'
 import { Checks } from './Checks'
 import { RecordingTable } from './Recordings'
+import { Report } from './Report'
 import { VersionChanges } from './VersionChanges'
 
 export function ProjectDetail({ id }: { id: number }) {
   const project = useAsync(() => api.project(id), `project:${id}`)
   const versions = useAsync(() => api.versions(id), `versions:${id}`)
   const [openVersion, setOpenVersion] = useState<number>()
+  // Bumped when an artistic choice changes, so the checks, report and takes reload together.
+  const [reviewed, setReviewed] = useState(0)
+  const changed = () => setReviewed((n) => n + 1)
   const [error, setError] = useState<string>()
 
   async function run(action: () => Promise<unknown>) {
@@ -100,8 +104,9 @@ export function ProjectDetail({ id }: { id: number }) {
 
       <div className="columns">
         <div>
-          <Checks projectId={id} status={data.status} />
-          <ProjectRecordings projectId={id} />
+          <Report key={`report:${data.status}:${reviewed}`} projectId={id} onChange={changed} />
+          <Checks projectId={id} status={data.status} refresh={reviewed} onChange={changed} />
+          <ProjectRecordings projectId={id} refresh={reviewed} />
           <TagEditor project={data} onChange={(tagIds) => run(() => api.setProjectTags(id, tagIds))} />
           <Notes
             notes={data.notes}
@@ -366,8 +371,11 @@ function Notes({
 }
 
 /** The project's takes, newest first: how loudness, peaks and issues changed between mixes. */
-function ProjectRecordings({ projectId }: { projectId: number }) {
-  const recordings = useAsync(() => api.recordings({ projectId }), `recordings:project:${projectId}`)
+function ProjectRecordings({ projectId, refresh }: { projectId: number; refresh: number }) {
+  const recordings = useAsync(
+    () => api.recordings({ projectId }),
+    `recordings:project:${projectId}:${refresh}`,
+  )
   if (!recordings.data) return <Loading state={recordings} />
   if (recordings.data.length === 0) return null
   return (
