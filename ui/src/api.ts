@@ -241,20 +241,9 @@ export interface ProjectIssues extends Reviewed {
 /** Where an issue comes from, to accept it: the project's latest save or a take. */
 export type IssueSource = { projectId: number } | { recordingId: number }
 
-export interface ReportItem {
-  text: string
-  issue_ids: string[]
-}
-
+/** The project's open issues: the latest save and the latest take, most severe first. */
 export interface Report {
-  source: 'llm' | 'code'
-  items: ReportItem[]
-  issues: { id: string; source: 'set' | 'take'; issue: Issue; accepted_value: number | null }[]
-  reasons: string[]
-  can_write: boolean
-  model: string
-  prompt_version: string
-  written_at: string | null
+  issues: { source: 'set' | 'take'; issue: Issue; accepted_value: number | null }[]
   recording_id: number | null
   version_id: number | null
 }
@@ -382,5 +371,4 @@ export const api = {
     request<Suppression>('PATCH', `/suppressions/${id}`, changes),
   deleteSuppression: (id: number) => request<void>('DELETE', `/suppressions/${id}`),
   report: (projectId: number) => request<Report>('GET', `/projects/${projectId}/report`),
-  writeReport: (projectId: number) => request<Report>('POST', `/projects/${projectId}/report`),
 }

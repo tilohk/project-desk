@@ -42,7 +42,7 @@ dev = [
 [tool.ruff]
 line-length = 100
 target-version = "py313"
-src = ["src", "tests", "evals"]
+src = ["src", "tests"]
 
 [tool.ruff.lint]
 select = [
@@ -57,7 +57,6 @@ select = [
 "src/project_desk/db/migrations/versions/**" = ["E501"]  # generated migrations
 "src/project_desk/analysis/rules.py" = ["RUF001"]  # messages use − and – on purpose
 "tests/test_analysis.py" = ["S101", "RUF001"]  # asserts on those messages
-"tests/test_report.py" = ["S101", "RUF001"]  # models write − in reports; the check reads it
 
 [tool.ruff.lint.flake8-tidy-imports]
 ban-relative-imports = "all"
@@ -65,7 +64,7 @@ ban-relative-imports = "all"
 [tool.mypy]
 python_version = "3.13"
 strict = true
-files = ["src", "tests", "evals"]
+files = ["src", "tests"]
 warn_unreachable = true
 
 [[tool.mypy.overrides]]

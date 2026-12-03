@@ -159,7 +159,7 @@ class ProjectTag(Base):
     tag_id: Mapped[int] = mapped_column(
         ForeignKey("tags.id", ondelete="CASCADE"), primary_key=True, index=True
     )
-    #: Whether I added the tag or accepted an AI suggestion (phase 7 eval data).
+    #: Whether I added the tag or accepted an AI suggestion (phase 8 eval data).
     source: Mapped[TagSource] = mapped_column(str_enum(TagSource), default=TagSource.MANUAL)
     created_at: Mapped[datetime] = mapped_column(default=utc_now)
 

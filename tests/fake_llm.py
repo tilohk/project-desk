@@ -1,6 +1,5 @@
 """A scripted stand-in for the LLM client: no network, no cost."""
 
-import json
 from collections.abc import Callable
 from typing import Any
 
@@ -20,7 +19,7 @@ def answer(
 ) -> LLMResponse:
     return LLMResponse(
         data=data,
-        text="" if data is None else json.dumps(data),
+        text="" if data is None else str(data),
         model=model,
         stop_reason=stop_reason,
         input_tokens=input_tokens,

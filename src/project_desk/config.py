@@ -36,7 +36,8 @@ class Settings(BaseSettings):
     #: A take is matched to the project saved most recently before it, within this many hours.
     recording_match_hours: float = Field(default=3.0, gt=0, le=48)
 
-    #: The local model for the report on open issues (ADR 0007, 0012).
+    #: The local model for AI features (ADR 0007, 0008). No feature uses it yet; recommendations
+    #: come in phase 7 (ADR 0012).
     llm_model: str = "qwen3:8b"
     #: The local Ollama server. Must be a loopback address: nothing leaves this machine.
     ollama_url: str = "http://127.0.0.1:11434"
