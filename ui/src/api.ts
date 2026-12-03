@@ -205,10 +205,47 @@ export interface CheckRule {
   description: string
 }
 
-export interface ProjectIssues {
-  version_id: number | null
+export type Scope = 'project' | 'all'
+
+/** An artistic choice (ADR 0012): matching issues are taken out before anything is reported. */
+export interface Suppression {
+  id: number
+  scope: Scope
+  project_id: number | null
+  project_name: string | null
+  rule: string
+  target_id: string | null
+  target: string | null
+  accepted_value: number | null
+  unit: string | null
+  tolerance: number
+  /** The tolerance is a share of the accepted value (1 = twice as many). */
+  tolerance_relative: boolean
+  tolerance_is_default: boolean
+  reason: string | null
+  created_at: string
+}
+
+/** Issues after the artistic choices: shown, came back worse, and accepted. */
+export interface Reviewed {
   issues: Issue[]
+  worse: { fingerprint: string; suppression: Suppression }[]
+  accepted: { issue: Issue; suppression: Suppression }[]
+}
+
+export interface ProjectIssues extends Reviewed {
+  version_id: number | null
   rules: CheckRule[]
+}
+
+/** Where an issue comes from, to accept it: the project's latest save or a take. */
+export type IssueSource = { projectId: number } | { recordingId: number }
+
+/** The project's open issues: the latest save and the latest take, most severe first. */
+export interface Report {
+  issues: { source: 'set' | 'take'; issue: Issue; accepted_value: number | null }[]
+  recording_id: number | null
+  version_id: number | null
 }
 
 export type Assignment = 'auto' | 'manual' | 'unassigned' | 'reference'
@@ -245,10 +282,9 @@ export interface Measurements {
   low_end_side_to_mid_db: number | null
   correlation: number | null
 }
-export interface RecordingDetail extends Recording {
+export interface RecordingDetail extends Recording, Reviewed {
   live_metrics: Record<string, unknown>
   measurements: Measurements | null
-  issues: Issue[]
   genres: string[]
   reference: { genres: string[]; count: number; bands_db: Record<string, number> } | null
   rules: CheckRule[]
@@ -322,4 +358,17 @@ export const api = {
     request<Reference>('POST', `/recordings/${id}/reference`, { name, genre }),
   references: () => request<Reference[]>('GET', '/references'),
   deleteReference: (id: number) => request<void>('DELETE', `/references/${id}`),
+  suppressions: (projectId?: number) =>
+    request<Suppression[]>('GET', `/suppressions${projectId === undefined ? '' : `?project_id=${projectId}`}`),
+  accept: (source: IssueSource, fingerprint: string, scope: Scope, reason: string) =>
+    request<Suppression>('POST', '/suppressions', {
+      ...('projectId' in source ? { project_id: source.projectId } : { recording_id: source.recordingId }),
+      fingerprint,
+      scope,
+      reason: reason.trim() || null,
+    }),
+  updateSuppression: (id: number, changes: { reason?: string | null; tolerance?: number | null }) =>
+    request<Suppression>('PATCH', `/suppressions/${id}`, changes),
+  deleteSuppression: (id: number) => request<void>('DELETE', `/suppressions/${id}`),
+  report: (projectId: number) => request<Report>('GET', `/projects/${projectId}/report`),
 }

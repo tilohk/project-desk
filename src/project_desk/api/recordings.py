@@ -13,15 +13,12 @@ from sqlalchemy import select
 from sqlalchemy.orm import Session
 
 from project_desk.analysis.models import AudioMeasurements
-from project_desk.analysis.rules import (
-    AUDIO_RULES,
-    AudioContext,
-    ReferenceProfile,
-    run_audio_rules,
-)
+from project_desk.analysis.rules import AUDIO_RULES
 from project_desk.api.checks import RuleOut
 from project_desk.api.deps import SessionDep, not_found
+from project_desk.api.suppressions import AcceptedOut, WorseOut, reviewed
 from project_desk.checks import Issue, Severity
+from project_desk.checks.suppression import Acceptance, apply_suppressions
 from project_desk.db.models import (
     AnalysisStatus,
     Project,
@@ -30,7 +27,15 @@ from project_desk.db.models import (
     RecordingAssignment,
     ReferenceTrack,
 )
-from project_desk.recordings import assign, make_reference, project_genres, reference_profile
+from project_desk.recordings import assign, make_reference
+from project_desk.review import (
+    Profiles,
+    acceptance,
+    measurements,
+    review,
+    suppression_rules,
+    take_issues,
+)
 
 router = APIRouter(tags=["recordings"])
 
@@ -81,7 +86,10 @@ class ReferenceProfileOut(BaseModel):
 class RecordingDetail(RecordingOut):
     live_metrics: dict[str, object]
     measurements: AudioMeasurements | None
+    #: Issues after the artistic choices (ADR 0012); ``accepted`` are the ones taken out.
     issues: list[Issue]
+    worse: list[WorseOut]
+    accepted: list[AcceptedOut]
     #: The project's genre tags, and the references found for them (``None``: no comparison).
     genres: list[str]
     reference: ReferenceProfileOut | None
@@ -99,34 +107,6 @@ class ReferenceIn(BaseModel):
 
     name: Name
     genre: Genre
-
-
-class _Profiles:
-    """Reference profiles per project, looked up once per request."""
-
-    def __init__(self, session: Session) -> None:
-        self._session = session
-        self._cache: dict[int, tuple[list[str], ReferenceProfile | None]] = {}
-
-    def get(self, project_id: int | None) -> tuple[list[str], ReferenceProfile | None]:
-        if project_id is None:
-            return [], None
-        if project_id not in self._cache:
-            genres = project_genres(self._session, project_id)
-            self._cache[project_id] = (genres, reference_profile(self._session, genres))
-        return self._cache[project_id]
-
-
-def _measurements(recording: Recording) -> AudioMeasurements | None:
-    if recording.measurements is None:
-        return None
-    return AudioMeasurements.model_validate(recording.measurements)
-
-
-def _issues(measurements: AudioMeasurements | None, ref: ReferenceProfile | None) -> list[Issue]:
-    if measurements is None:
-        return []
-    return run_audio_rules(AudioContext(measurements=measurements, reference=ref))
 
 
 def _saved_at(session: Session, version_ids: set[int]) -> dict[int, datetime]:
@@ -170,16 +150,18 @@ def _summary(
 
 
 def _detail(session: Session, recording: Recording) -> RecordingDetail:
-    genres, profile = _Profiles(session).get(recording.project_id)
-    measurements = _measurements(recording)
-    issues = _issues(measurements, profile)
+    genres, profile = Profiles(session).get(recording.project_id)
+    m = measurements(recording)
+    result = reviewed(session, review(session, take_issues(m, profile), recording.project_id))
     ids = set() if recording.version_id is None else {recording.version_id}
     saved_at = _saved_at(session, ids).get(recording.version_id or 0)
     return RecordingDetail(
-        **_summary(recording, measurements, issues, saved_at).model_dump(),
+        **_summary(recording, m, result.issues, saved_at).model_dump(),
         live_metrics=recording.live_metrics,
-        measurements=measurements,
-        issues=issues,
+        measurements=m,
+        issues=result.issues,
+        worse=result.worse,
+        accepted=result.accepted,
         genres=genres,
         reference=None
         if profile is None
@@ -207,13 +189,19 @@ def list_recordings(
         query = query.where(Recording.assignment == assignment)
     recordings = list(session.scalars(query))
     saved_at = _saved_at(session, {r.version_id for r in recordings if r.version_id is not None})
-    profiles = _Profiles(session)
+    profiles = Profiles(session)
+    acceptances: dict[int | None, list[Acceptance]] = {}
     out = []
     for recording in recordings:
-        measurements = _measurements(recording)
-        issues = _issues(measurements, profiles.get(recording.project_id)[1])
+        project_id = recording.project_id
+        if project_id not in acceptances:
+            rules = suppression_rules(session, project_id)
+            acceptances[project_id] = [acceptance(rule) for rule in rules]
+        m = measurements(recording)
+        issues = take_issues(m, profiles.get(project_id)[1])
+        remaining = apply_suppressions(issues, acceptances[project_id], project_id).remaining
         version_time = None if recording.version_id is None else saved_at.get(recording.version_id)
-        out.append(_summary(recording, measurements, issues, version_time))
+        out.append(_summary(recording, m, remaining, version_time))
     return out
 
 
@@ -263,8 +251,8 @@ def _reference_out(reference: ReferenceTrack) -> ReferenceOut:
 def create_reference(recording_id: int, body: ReferenceIn, session: SessionDep) -> ReferenceOut:
     """Keep this take's measurements as a reference track for a genre."""
     recording = _get(session, recording_id)
-    measurements = _measurements(recording)
-    if measurements is None or measurements.bands_db is None:
+    m = measurements(recording)
+    if m is None or m.bands_db is None:
         raise HTTPException(status_code=409, detail="recording has no spectrum to compare with")
     if recording.assignment is RecordingAssignment.REFERENCE:
         raise HTTPException(status_code=409, detail="recording is already a reference")

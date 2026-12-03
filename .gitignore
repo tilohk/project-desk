@@ -38,8 +38,9 @@ ui/dist/
 *.tsbuildinfo
 
 # Eval: private cases from my library and bulky outputs
-# Local results of the removed change-summary eval (contain names from my projects)
+# Local results of the removed change-summary and report evals (may contain names from my projects)
 /.claude/hillclimb/change_summaries/
+/.claude/hillclimb/mix_report/
 /.claude/hillclimb/**/traces/
 /.claude/hillclimb/**/report.html
 /.claude/hillclimb/**/state.json

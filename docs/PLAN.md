@@ -16,7 +16,7 @@ The project has two goals:
 | **Code where possible, AI where needed** | BPM, sizes, clipping, loudness and frequency balance are measured in code. The LLM only turns measured facts into readable text. |
 | **The model only gets facts** | Every LLM input is built from parsed or measured data. Every claim in the output must point back to a fact, and this is checked automatically. |
 | **The human decides** | AI suggests tags and explains problems. I confirm, correct, or mark something as an artistic choice. |
-| **No AI in creative decisions** | Reports describe technical measurements and differences from my own references, never "this would sound better if…". |
+| **No AI in creative decisions** | Reports describe technical measurements and differences from my own references. Recommendations may only propose technical fixes for a measured issue, toward its threshold, never "this would sound better if…" (ADR 0012). |
 | **Local-first and private** | Unreleased music, audio and project data never leave the machine; the LLM runs locally too (ADR 0007). |
 | **Measured, not assumed** | Every AI feature has a test set and a score before it counts as done. |
 
@@ -36,7 +36,7 @@ The project has two goals:
 - Per-track analysis (only the stereo master is recorded)
 - Automatic export or render from Ableton
 - Any creative or arrangement suggestions
-- A release planning agent (possible stretch goal after phase 8)
+- A release planning agent (possible stretch goal after phase 9)
 
 ## 3. Architecture
 
@@ -122,7 +122,7 @@ The project has two goals:
 ### 6.3 Notes, tags, releases
 
 - Normal create, edit, delete. Notes can be linked to a version ("noted at v14").
-- AI tag suggestions (phase 7) are shown as suggestions only. Accepting or rejecting one is stored and becomes test data.
+- AI tag suggestions (phase 8) are shown as suggestions only. Accepting or rejecting one is stored and becomes test data.
 
 ### 6.4 Project checks (from the `.als` file)
 
@@ -196,7 +196,7 @@ The analysis produces **Issues**, not text. First set:
 
 ### 6.8 Recommendations and "artistic choice"
 
-**Flow:** issues → suppression filter → LLM report → UI.
+**Flow:** issues → suppression filter → report and UI (ADR 0012).
 
 - In the report, each issue can be marked **"Artistic choice"** with an optional reason (e.g. "intended clipping on the drop").
 - This creates a **SuppressionRule**. Suppressed issues are removed **in code, before the LLM sees anything**. The prompt never contains "please ignore X", because a prompt instruction is not reliable; a filter is.
@@ -209,14 +209,25 @@ The analysis produces **Issues**, not text. First set:
 
 **Known limit:** recordings start at different points, so "the clipping at 1:32" can't be reliably matched between takes. The first version therefore works per issue type and band, not per time range. Matching specific sections (e.g. by aligning takes using their loudness curves) is a possible improvement for later.
 
-### 6.9 LLM report
+### 6.9 Report
 
-- Input: the remaining (not suppressed) issues as JSON, plus project metadata and trends. No audio.
-- Output: a structured, prioritized list. Each item references the issue IDs and the measured values it's based on.
-- Checks in code: every referenced ID exists, numbers match the measurements, and no forbidden creative language appears (a list of phrases to block, plus checks in the test set).
-- If any check fails: show the issues in a plain table without the LLM text.
+The open issues of the latest save and the latest take in one list, most severe first, with code's messages and where each comes from. Issues that came back worse than accepted say so.
 
-### 6.10 MCP server
+A report written by the local model was built and evaluated: it passed the checks 70% of the time with thinking mode (the gate was 90%), took 1.5 minutes, and never grouped issues or said more than the list. It was removed (ADR 0012).
+
+### 6.10 Recommendations (AI)
+
+The model's job: recommend technical fixes for the open issues, especially where several issues share one cause (loudness, clipping and true peak rising with the Main fader at +2.5 dB is one fix, not four), and what to fix first.
+
+- **Line:** a recommendation fixes a measured technical issue, toward its threshold. Never taste: genre, arrangement, sound design, "make it hit harder".
+- **Baseline in code first:** a fixed fix per rule (relink a missing sample, bring a fader to +1 dB or lower, add a limiter to Main, …), shown next to each issue. The model has to beat it.
+- **Input:** the open issues (after artistic choices) plus facts from the set: each track's gain, its devices (EQ, high-pass, limiter, compressor) and sends, the Main chain. Names masked with placeholders (ADR 0007, 0008). Only the main output is measured, so the model can point to likely tracks, not prove which one causes a band build-up.
+- **Output:** each recommendation cites its issue ids, the tracks or devices it is about, and an action from a fixed list of technical actions; free text only for the explanation.
+- **Checks in code:** ids exist, named tracks and devices exist in the set, numbers come from the facts or thresholds, no taste or genre words, no action that makes another open issue worse.
+- **Eval:** cases with hand-written expected recommendations (by me), including cases where the right answer needs several facts combined. Scored on finding the shared cause, no harmful or invented action, and the checks; compared with the code baseline.
+- **Fallback:** the code baseline.
+
+### 6.11 MCP server
 
 Read-only tools, for example: `list_projects`, `get_project`, `get_changes(project, since)`, `get_open_issues(project)`, `search_notes(query)`. No write tools in the first version. That's a deliberate security decision and goes in the case study.
 
@@ -245,7 +256,8 @@ A threat model in `docs/threat-model.md`, based on the OWASP Top 10 for LLM appl
 | Change sentences | All real save pairs | No crash, every change in exactly one sentence (the LLM summary eval was removed with the feature, ADR 0008) |
 | Audio analysis | **Synthetic test files with known problems**: deliberately clipped audio, a +6 dB boost at 300 Hz, out-of-phase bass, etc. | Exact detection: did it find the problem, with the right value and time range |
 | Suppression rules | Rule and issue combinations, including "worse than accepted" | Exact match |
-| LLM report | Issue sets including injection attempts and suppressed issues | Grounding pass rate, no suppressed issue mentioned, no creative language |
+| Report | Open issues after artistic choices | Exact match, suppressed issues never appear (the model-written report was evaluated and removed, ADR 0012) |
+| Recommendations | Issue sets with set facts and hand-written expected fixes, injection attempts | Shared cause found, no harmful or invented action, grounding pass rate, compared with the code baseline |
 | Tag suggestions | My accept / reject history | Precision and recall |
 
 - Evals run in CI for every change to prompts, models or thresholds. Results are stored, so the case study can show how scores changed over time.
@@ -277,10 +289,11 @@ Each phase ends with something working and a short write-up.
 | **3. Project checks** ✅ | Rule engine and first rules, shared Issue model | Each rule tested; issues visible in the UI |
 | **4. Recording (audio_monitor)** ✅ | Record button, writer thread, WAV + sidecar, self-test, schema in this repo | A take of a real session arrives in the inbox with valid JSON; no audio dropouts at normal load (done: a 43.6 s take of a Live session passed `project-desk-check-take` with 0 dropped frames) |
 | **5. Audio analysis** ✅ | Inbox watcher, matching to projects, analysis, synthetic test files, references, trends | All synthetic problems detected correctly (done: EBU loudness cases, true peak, clipping, +6 dB band boosts, out-of-phase and wide bass, phase inversion with its time range; a real take was registered and measured) |
-| **6. Recommendations** | Suppression rules ("artistic choice"), LLM report with checks, UI | Suppressed issues never appear in reports; "worse than accepted" works; report test set passes |
-| **7. AI tag suggestions** | Suggestions with accept / reject, scoring from my history | Precision and recall measured |
-| **8. MCP server** | Read-only tools, documentation | Usable from Claude Code or Claude Desktop |
-| **9. Case study** | Write-up, architecture diagram, eval results, demo video (about 3 min), cleaned-up repos | Published in the portfolio |
+| **6. Artistic choices and report** ✅ | Suppression rules ("artistic choice") with "worse than accepted", the report on open issues, UI. A model-written report was built and evaluated, then removed (ADR 0012) | Suppressed issues never appear in reports; "worse than accepted" works; eval decided the LLM's role |
+| **7. Recommendations (AI)** | Set facts for the model (gains, devices, sends), code baseline per rule, model recommendations with checks, eval with my expected fixes (§6.10) | The model beats the code baseline in the eval, or it is removed |
+| **8. AI tag suggestions** | Suggestions with accept / reject, scoring from my history | Precision and recall measured |
+| **9. MCP server** | Read-only tools, documentation | Usable from Claude Code or Claude Desktop |
+| **10. Case study** | Write-up, architecture diagram, eval results, demo video (about 3 min), cleaned-up repos | Published in the portfolio |
 
 Phase 4 is in a different repo and doesn't depend on phases 1–3, so it can be done in parallel.
 
@@ -299,6 +312,7 @@ Phase 4 is in a different repo and doesn't depend on phases 1–3, so it can be 
 - Recording is **manual** (a Record button in audio_monitor).
 - Recordings are matched to the **most recently saved project**, and can be reassigned in the UI.
 - Issues can be marked as **"artistic choice"** and are then filtered out in code before reporting; they come back only if they get clearly worse.
+- The report on open issues is written in code; the model's job is technical recommendations, not restating issues (ADR 0012).
 - The platform is **local-only and single-user** for now.
 
 ## 14. Open decisions

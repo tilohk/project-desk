@@ -27,6 +27,8 @@ const take: Recording = {
 const detail: Detail = {
   ...take,
   live_metrics: {},
+  worse: [],
+  accepted: [],
   measurements: {
     duration_s: 212.4,
     sample_rate: 48_000,

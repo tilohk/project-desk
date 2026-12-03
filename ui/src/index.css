@@ -581,3 +581,59 @@ ol.plain {
 .time-ranges {
   font-size: 0.85em;
 }
+
+/* Artistic choices (ADR 0012) */
+.accept-form,
+.inline-form {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.4rem;
+  align-items: center;
+  margin: 0.3rem 0;
+}
+
+.accept-form input {
+  flex: 1 1 14rem;
+  min-width: 0;
+}
+
+.inline-form {
+  display: inline-flex;
+  margin: 0;
+}
+
+.inline-form input {
+  width: 5rem;
+}
+
+.worse-note {
+  font-size: 0.85em;
+}
+
+.accepted {
+  margin-top: 0.75rem;
+  border-top: 1px solid var(--border);
+  padding-top: 0.5rem;
+}
+
+.accepted summary {
+  cursor: pointer;
+}
+
+.accepted ul {
+  margin: 0.25rem 0 0;
+  padding-left: 1.2rem;
+}
+
+.accepted li {
+  margin-bottom: 0.4rem;
+}
+
+.accepted li .muted {
+  font-size: 0.85em;
+}
+
+/* Report */
+.report td:nth-child(n + 2) {
+  white-space: nowrap;
+}

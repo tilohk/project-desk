@@ -159,7 +159,7 @@ class ProjectTag(Base):
     tag_id: Mapped[int] = mapped_column(
         ForeignKey("tags.id", ondelete="CASCADE"), primary_key=True, index=True
     )
-    #: Whether I added the tag or accepted an AI suggestion (phase 7 eval data).
+    #: Whether I added the tag or accepted an AI suggestion (phase 8 eval data).
     source: Mapped[TagSource] = mapped_column(str_enum(TagSource), default=TagSource.MANUAL)
     created_at: Mapped[datetime] = mapped_column(default=utc_now)
 
@@ -289,4 +289,35 @@ class ReferenceTrack(Base):
         ForeignKey("recordings.id", ondelete="SET NULL")
     )
     measurements: Mapped[dict[str, Any]] = mapped_column(JSON)
+    created_at: Mapped[datetime] = mapped_column(default=utc_now)
+
+
+class SuppressionRule(Base):
+    """An issue I accepted as an artistic choice (PLAN §6.8, ADR 0012).
+
+    Matches issues by rule and target in one project, or in every project. Matching issues are
+    removed in code before anything is reported, unless a later measurement is clearly worse than
+    the one I accepted.
+    """
+
+    __tablename__ = "suppression_rules"
+
+    id: Mapped[int] = mapped_column(primary_key=True)
+    #: ``None``: the rule applies to every project.
+    project_id: Mapped[int | None] = mapped_column(
+        ForeignKey("projects.id", ondelete="CASCADE"), index=True
+    )
+    #: The issue type (``Issue.rule``).
+    rule: Mapped[str] = mapped_column(String(64))
+    #: ``Issue.target_id`` (a band, "main", a track id); ``None`` matches every target.
+    target_id: Mapped[str | None] = mapped_column(String(1024))
+    #: ``Issue.target`` when the rule was made, for display only.
+    target: Mapped[str | None] = mapped_column(String(256))
+    #: The measured value I accepted, and its unit. ``None`` for issues without a number.
+    accepted_value: Mapped[float | None]
+    unit: Mapped[str | None] = mapped_column(String(32))
+    #: How much worse a later value may be before the issue comes back; ``None``: the default
+    #: for the issue type.
+    tolerance: Mapped[float | None]
+    reason: Mapped[str | None] = mapped_column(Text)
     created_at: Mapped[datetime] = mapped_column(default=utc_now)

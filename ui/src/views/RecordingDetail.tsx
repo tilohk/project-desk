@@ -1,5 +1,6 @@
 import { useState, type FormEvent } from 'react'
 import { api, BANDS, type RecordingDetail as Detail } from '../api'
+import { AcceptedIssues } from '../components/ArtisticChoice'
 import { ErrorText, Loading } from '../components/Status'
 import { formatClock, formatDate, formatValue } from '../format'
 import { links } from '../router'
@@ -86,10 +87,16 @@ export function RecordingDetail({ id }: { id: number }) {
             <div className="panel checks">
               <h2>Issues</h2>
               {data.issues.length === 0 ? (
-                <p className="muted">No issues found by the {data.rules.length} checks.</p>
+                <p className="muted">No open issues found by the {data.rules.length} checks.</p>
               ) : (
-                <IssueGroups rules={data.rules} issues={data.issues} />
+                <IssueGroups
+                  rules={data.rules}
+                  review={data}
+                  source={{ recordingId: id }}
+                  onChange={recording.reload}
+                />
               )}
+              <AcceptedIssues accepted={data.accepted} onChange={recording.reload} />
             </div>
           )}
           {data.assignment !== 'reference' && m?.bands_db && (
