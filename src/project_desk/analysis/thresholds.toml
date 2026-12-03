@@ -1,0 +1,26 @@
+# Thresholds for audio analysis issues (ADR 0011).
+# Changing a value changes which issues appear, never the stored measurements.
+# tests/test_analysis.py runs the synthetic problem files against these values.
+
+[clipping]
+max_clipped_samples = 0
+# Streaming services recommend at most -1 dBTP to survive lossy encoding.
+max_true_peak_dbtp = -1.0
+
+[loudness]
+# My own target; reported as information, never as a problem to fix.
+target_lufs = -14.0
+tolerance_lu = 2.0
+
+[bands]
+low_mid_excess_db = 3.0
+high_mid_excess_db = 3.0
+
+[low_end]
+# Below 150 Hz (a fixed measurement setting).
+min_correlation = 0.5
+max_side_to_mid_db = -12.0
+
+[phase]
+max_correlation = 0.0
+min_duration_s = 0.4

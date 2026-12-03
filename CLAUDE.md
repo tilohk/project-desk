@@ -41,10 +41,12 @@ Before saying a change is done, run format, lint, mypy and tests (and the UI che
   - `api/` routers, schemas, queries, and `security.py` (Host/Origin checks, CSP)
   - `changes/` structural diff and grouped sentences (no LLM)
   - `checks/` rules on a set (one function and test per rule) and the shared `Issue` model
+  - `analysis/` audio measurements (streaming, numpy/scipy), `thresholds.toml`, and the audio rules that turn measurements into issues (ADR 0011)
+  - `recordings.py` registers takes from the inbox, measures them and matches them to projects
   - `takes/` the sidecar contract for recordings from audio_monitor and the take check (ADR 0010)
   - `llm/` client interface (local Ollama implementation) and run logging, for the phase 6 report
 - `ui/` — React + TypeScript web UI (Vite)
-- `tests/` — pytest tests; `tests/als_builder.py` builds synthetic Live Sets (real sets are never committed)
+- `tests/` — pytest tests; `tests/als_builder.py` builds synthetic Live Sets and `tests/synthetic_audio.py` synthetic problem audio (real sets and audio are never committed)
 - `schemas/` — JSON Schemas generated from Pydantic models (regenerate with `uv run python -m project_desk.takes.sidecar > schemas/take-sidecar.v1.json`)
 - `docs/PLAN.md` — the plan and phases
 - `docs/adr/` — architecture decision records

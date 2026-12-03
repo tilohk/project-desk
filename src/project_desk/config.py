@@ -31,6 +31,11 @@ class Settings(BaseSettings):
     #: Scan the roots on start and watch them for changes.
     watch: bool = True
 
+    #: audio_monitor's inbox for recorded takes (ADR 0010). Watched when it exists.
+    inbox: Path = Path.home() / "Music" / "audio_monitor" / "Inbox"
+    #: A take is matched to the project saved most recently before it, within this many hours.
+    recording_match_hours: float = Field(default=3.0, gt=0, le=48)
+
     #: The local model for AI features (ADR 0007, 0008). No feature uses it yet; the AI report
     #: on measurements comes in phase 6.
     llm_model: str = "qwen3:8b"
@@ -65,6 +70,15 @@ class Settings(BaseSettings):
     @classmethod
     def ollama_must_be_local(cls, value: str) -> str:
         return require_loopback_url(value)
+
+    @field_validator("inbox")
+    @classmethod
+    def inbox_must_be_absolute(cls, value: Path) -> Path:
+        expanded = value.expanduser()
+        if not expanded.is_absolute():
+            msg = f"inbox must be an absolute path, got {str(value)!r}"
+            raise ValueError(msg)
+        return expanded
 
     @field_validator("roots")
     @classmethod

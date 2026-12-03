@@ -25,6 +25,7 @@ import {
 import { links } from '../router'
 import { useAsync } from '../useAsync'
 import { Checks } from './Checks'
+import { RecordingTable } from './Recordings'
 import { VersionChanges } from './VersionChanges'
 
 export function ProjectDetail({ id }: { id: number }) {
@@ -100,6 +101,7 @@ export function ProjectDetail({ id }: { id: number }) {
       <div className="columns">
         <div>
           <Checks projectId={id} status={data.status} />
+          <ProjectRecordings projectId={id} />
           <TagEditor project={data} onChange={(tagIds) => run(() => api.setProjectTags(id, tagIds))} />
           <Notes
             notes={data.notes}
@@ -359,6 +361,19 @@ function Notes({
           </li>
         ))}
       </ul>
+    </div>
+  )
+}
+
+/** The project's takes, newest first: how loudness, peaks and issues changed between mixes. */
+function ProjectRecordings({ projectId }: { projectId: number }) {
+  const recordings = useAsync(() => api.recordings({ projectId }), `recordings:project:${projectId}`)
+  if (!recordings.data) return <Loading state={recordings} />
+  if (recordings.data.length === 0) return null
+  return (
+    <div className="panel">
+      <h2>Recordings</h2>
+      <RecordingTable recordings={recordings.data} />
     </div>
   )
 }

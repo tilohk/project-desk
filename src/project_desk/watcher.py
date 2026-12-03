@@ -1,4 +1,5 @@
-"""Watches the root folders and passes changed Live Sets to the importer.
+"""Watches the root folders and passes changed Live Sets to the importer, and watches the
+recording inbox for finished takes.
 
 Ableton writes a set in several steps, so events for a path are debounced: the import runs once
 the path has been quiet for ``debounce_seconds``. All imports run on one worker thread, so the
@@ -22,6 +23,7 @@ from watchdog.events import (
 from watchdog.observers import Observer
 
 from project_desk.importer import Importer, ImportStatus
+from project_desk.recordings import RecordingImporter, is_take_sidecar
 
 logger = logging.getLogger(__name__)
 
@@ -151,3 +153,70 @@ class SetWatcher:
             self._importer.handle_removal(job.path)
         elif job.path is not None:
             self._importer.handle_change(job.path)
+
+
+class _InboxHandler(FileSystemEventHandler):
+    def __init__(self, watcher: "InboxWatcher") -> None:
+        self._watcher = watcher
+
+    def on_any_event(self, event: FileSystemEvent) -> None:
+        if event.is_directory:
+            return
+        # audio_monitor renames take-….json.partial to take-….json when a take is complete.
+        path = event.dest_path if event.event_type == "moved" else event.src_path
+        if event.event_type in {"created", "modified", "moved", "closed"}:
+            self._watcher.notify(Path(str(path)))
+
+
+class InboxWatcher:
+    """Watches audio_monitor's inbox (not recursive) and registers finished takes, one at a
+    time on a worker thread. Measuring a long take takes seconds; the API is not blocked."""
+
+    def __init__(
+        self,
+        importer: RecordingImporter,
+        *,
+        debounce_seconds: float = 1.0,
+        on_processed: Callable[[Path | None], None] | None = None,
+    ) -> None:
+        self._importer = importer
+        self._jobs: queue.Queue[Path | _Job | None] = queue.Queue()
+        self._debouncer = Debouncer(debounce_seconds, self._jobs.put)
+        self._observer = Observer()
+        self._worker = threading.Thread(target=self._work, name="inbox", daemon=True)
+        self._on_processed = on_processed
+
+    def start(self, *, initial_scan: bool = True) -> None:
+        self._worker.start()
+        if initial_scan:
+            self._jobs.put(_Job(_JobKind.SCAN))
+        self._observer.schedule(_InboxHandler(self), str(self._importer.inbox), recursive=False)
+        self._observer.start()
+        logger.info("watching the recording inbox")
+
+    def stop(self) -> None:
+        self._observer.stop()
+        self._observer.join(timeout=5)
+        self._debouncer.cancel_all()
+        self._jobs.put(None)
+        self._worker.join(timeout=60)
+
+    def notify(self, path: Path) -> None:
+        # FSEvents can report files in subfolders even for a non-recursive watch.
+        if is_take_sidecar(path) and path.parent.resolve() == self._importer.inbox:
+            self._debouncer.touch(path)
+
+    def _work(self) -> None:
+        while (job := self._jobs.get()) is not None:
+            path = job if isinstance(job, Path) else None
+            try:
+                if path is None:
+                    results = self._importer.scan()
+                    logger.info("inbox scan: %d takes", len(results))
+                elif path.exists():
+                    self._importer.ingest(path)
+            except Exception:
+                logger.exception("inbox job failed: %s", path.name if path else "scan")
+            finally:
+                if self._on_processed is not None:
+                    self._on_processed(path)

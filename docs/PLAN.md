@@ -172,7 +172,7 @@ The JSON format has a schema file in this repo (`schemas/take-sidecar.v1.json`, 
 
 ### 6.6 Matching recordings to projects
 
-- The recording is assigned to the project whose `.als` was saved most recently before the recording started, and to that project's current version.
+- The recording is assigned to the project whose `.als` was saved most recently before the recording started, and to that version (built on versions, so a save after the take doesn't hide the match; window 3 hours, configurable; ADR 0011).
 - The UI shows the assignment and lets me change it, so a wrong guess is easy to fix.
 - If no project was saved in the last few hours, the recording is marked "unassigned" and nothing is guessed.
 
@@ -189,9 +189,10 @@ The analysis produces **Issues**, not text. First set:
 | `low_end_stereo` | Stereo width and correlation below about 150 Hz |
 | `phase` | Phase correlation near or below 0 over time ranges |
 
-- Thresholds live in a config file and are part of the test set, not hard-coded in prompts.
-- Comparing to references: I add reference tracks per genre once; the platform stores only their measured profiles.
-- Trends: the same issue measured over several versions shows whether it got better or worse.
+- Thresholds live in a config file (`analysis/thresholds.toml`) and are part of the test set, not hard-coded in prompts. Also `true_peak` as its own rule, so clipped samples and intersample peaks are reported separately.
+- Measurements are stored once per take; issues are computed on read, so new thresholds or references need no re-analysis (ADR 0011).
+- Comparing to references: I record a reference track through audio_monitor and mark the take as a reference for a genre; the platform stores only its measurements. Band rules stay silent without references for the project's genre tags.
+- Trends: the project page lists its takes with loudness, true peak, clipped samples and issue counts.
 
 ### 6.8 Recommendations and "artistic choice"
 
@@ -275,7 +276,7 @@ Each phase ends with something working and a short write-up.
 | **2. Change summaries** ✅ | Structural diff, grouped sentences in code. LLM summaries were built and evaluated, then removed (ADR 0008) | Every version shows what changed; eval decided the LLM's role |
 | **3. Project checks** ✅ | Rule engine and first rules, shared Issue model | Each rule tested; issues visible in the UI |
 | **4. Recording (audio_monitor)** ✅ | Record button, writer thread, WAV + sidecar, self-test, schema in this repo | A take of a real session arrives in the inbox with valid JSON; no audio dropouts at normal load (done: a 43.6 s take of a Live session passed `project-desk-check-take` with 0 dropped frames) |
-| **5. Audio analysis** | Inbox watcher, matching to projects, analysis, synthetic test files, references, trends | All synthetic problems detected correctly |
+| **5. Audio analysis** ✅ | Inbox watcher, matching to projects, analysis, synthetic test files, references, trends | All synthetic problems detected correctly (done: EBU loudness cases, true peak, clipping, +6 dB band boosts, out-of-phase and wide bass, phase inversion with its time range; a real take was registered and measured) |
 | **6. Recommendations** | Suppression rules ("artistic choice"), LLM report with checks, UI | Suppressed issues never appear in reports; "worse than accepted" works; report test set passes |
 | **7. AI tag suggestions** | Suggestions with accept / reject, scoring from my history | Precision and recall measured |
 | **8. MCP server** | Read-only tools, documentation | Usable from Claude Code or Claude Desktop |

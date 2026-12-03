@@ -80,3 +80,16 @@ export function formatScale(root: number | null, name: string | null, index: num
   if (index !== null) return `${note} (scale ${index})`
   return note
 }
+
+/** Seconds as m:ss. */
+export function formatClock(seconds: number): string {
+  const total = Math.max(0, Math.floor(seconds))
+  return `${Math.floor(total / 60)}:${String(total % 60).padStart(2, '0')}`
+}
+
+/** A measured number with its unit, a real minus sign, and – for "not measurable". */
+export function formatValue(value: number | null, unit: string, digits = 1, signed = false): string {
+  if (value === null) return '–'
+  const sign = value < 0 ? '−' : signed && value > 0 ? '+' : ''
+  return `${sign}${Math.abs(value).toFixed(digits)}${unit ? ` ${unit}` : ''}`
+}
