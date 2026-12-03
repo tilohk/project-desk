@@ -22,6 +22,7 @@ from project_desk.api import (
     releases,
     report,
     suppressions,
+    tag_suggestions,
     tags,
 )
 from project_desk.api.security import LocalRequestGuard, allowed_origins_for
@@ -108,6 +109,7 @@ def create_app(settings: Settings | None = None, *, web_dir: Path = WEB_DIR) -> 
         suppressions,
         report,
         recommendations,
+        tag_suggestions,
     ):
         api.include_router(module.router)
     app.include_router(api)

@@ -16,6 +16,19 @@ export interface Tag {
   category: TagCategory
 }
 
+export type TagDecision = 'accepted' | 'rejected'
+
+export interface TagSuggestion {
+  tag: Tag
+  lift: number
+  /** The most similar projects that have the tag (at most three). */
+  similar: { id: number; name: string }[]
+  similar_with_tag: number
+  similar_count: number
+  library_with_tag: number
+  library_count: number
+}
+
 export interface ProjectTag extends Tag {
   source: 'manual' | 'ai_suggestion'
 }
@@ -337,6 +350,9 @@ export const api = {
     request<ProjectSummary>('PATCH', `/projects/${id}`, { status }),
   setProjectTags: (id: number, tagIds: number[]) =>
     request<ProjectSummary>('PUT', `/projects/${id}/tags`, { tag_ids: tagIds }),
+  tagSuggestions: (id: number) => request<TagSuggestion[]>('GET', `/projects/${id}/tag-suggestions`),
+  answerTagSuggestion: (id: number, tagId: number, decision: TagDecision) =>
+    request<void>('POST', `/projects/${id}/tag-suggestions/${tagId}`, { decision }),
   versions: (id: number) => request<VersionSummary[]>('GET', `/projects/${id}/versions`),
   changes: (versionId: number) => request<VersionChanges>('GET', `/versions/${versionId}/changes`),
   issues: (projectId: number) => request<ProjectIssues>('GET', `/projects/${projectId}/issues`),
