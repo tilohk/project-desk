@@ -226,3 +226,67 @@ class LLMRun(Base):
     output_tokens: Mapped[int] = mapped_column(default=0)
     latency_ms: Mapped[int] = mapped_column(default=0)
     created_at: Mapped[datetime] = mapped_column(default=utc_now)
+
+
+class RecordingAssignment(StrEnum):
+    AUTO = "auto"  # matched to the project saved most recently before the take
+    MANUAL = "manual"  # I picked the project
+    UNASSIGNED = "unassigned"  # no project saved in the matching window, nothing guessed
+    REFERENCE = "reference"  # a reference track, not a take of my project
+
+
+class AnalysisStatus(StrEnum):
+    DONE = "done"
+    FAILED = "failed"
+
+
+class Recording(Base):
+    """A take from audio_monitor's inbox (ADR 0010, 0011). The audio stays in the inbox."""
+
+    __tablename__ = "recordings"
+    __table_args__ = (Index("ix_recordings_started", "started_at"),)
+
+    id: Mapped[int] = mapped_column(primary_key=True)
+    take_id: Mapped[str] = mapped_column(String(36), unique=True)
+    audio_path: Mapped[str] = mapped_column(String(1024), unique=True)
+    started_at: Mapped[datetime]
+    duration_s: Mapped[float]
+    sample_rate: Mapped[int]
+    dropped_frames: Mapped[int]
+    source: Mapped[str] = mapped_column(String(16))
+    app_version: Mapped[str] = mapped_column(String(32))
+    #: audio_monitor's own numbers while recording (display only, from the sidecar).
+    live_metrics: Mapped[dict[str, Any]] = mapped_column(JSON)
+
+    project_id: Mapped[int | None] = mapped_column(
+        ForeignKey("projects.id", ondelete="SET NULL"), index=True
+    )
+    #: The project's version at recording time.
+    version_id: Mapped[int | None] = mapped_column(
+        ForeignKey("project_versions.id", ondelete="SET NULL")
+    )
+    assignment: Mapped[RecordingAssignment] = mapped_column(str_enum(RecordingAssignment))
+
+    analysis_status: Mapped[AnalysisStatus] = mapped_column(str_enum(AnalysisStatus))
+    analysis_error: Mapped[str | None] = mapped_column(Text)
+    #: ``AudioMeasurements``; issues are computed from it on read.
+    measurements: Mapped[dict[str, Any] | None] = mapped_column(JSON)
+    imported_at: Mapped[datetime] = mapped_column(default=utc_now)
+
+    project: Mapped[Project | None] = relationship()
+
+
+class ReferenceTrack(Base):
+    """A reference I chose for a genre. Only its measurements are kept, never its audio."""
+
+    __tablename__ = "reference_tracks"
+
+    id: Mapped[int] = mapped_column(primary_key=True)
+    name: Mapped[str] = mapped_column(String(256))
+    #: Matched against the project's genre tags, case-insensitive (stored lower case).
+    genre: Mapped[str] = mapped_column(String(64), index=True)
+    recording_id: Mapped[int | None] = mapped_column(
+        ForeignKey("recordings.id", ondelete="SET NULL")
+    )
+    measurements: Mapped[dict[str, Any]] = mapped_column(JSON)
+    created_at: Mapped[datetime] = mapped_column(default=utc_now)

@@ -19,6 +19,7 @@ function issue(rule: string, severity: Issue['severity'], message: string): Issu
     value: null,
     threshold: null,
     unit: null,
+    time_ranges: [],
     fingerprint: `${rule}:${message}`,
   }
 }

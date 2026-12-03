@@ -3,6 +3,7 @@
 import logging
 from collections.abc import AsyncIterator
 from contextlib import asynccontextmanager
+from datetime import timedelta
 from pathlib import Path
 from typing import Literal
 
@@ -11,12 +12,13 @@ from fastapi.staticfiles import StaticFiles
 from pydantic import BaseModel
 
 from project_desk import __version__
-from project_desk.api import changes, checks, notes, projects, releases, tags
+from project_desk.api import changes, checks, notes, projects, recordings, releases, tags
 from project_desk.api.security import LocalRequestGuard, allowed_origins_for
 from project_desk.config import Settings
 from project_desk.db.session import create_db_engine, make_session_factory, migrate
 from project_desk.importer import Importer
-from project_desk.watcher import SetWatcher
+from project_desk.recordings import RecordingImporter
+from project_desk.watcher import InboxWatcher, SetWatcher
 
 logger = logging.getLogger(__name__)
 
@@ -46,14 +48,23 @@ def create_app(settings: Settings | None = None, *, web_dir: Path = WEB_DIR) -> 
         importer = Importer(session_factory, settings.roots)
         app.state.session_factory = session_factory
         app.state.importer = importer
-        watcher = None
+        recording_importer = RecordingImporter(
+            session_factory, settings.inbox, timedelta(hours=settings.recording_match_hours)
+        )
+        app.state.recording_importer = recording_importer
+        watchers: list[SetWatcher | InboxWatcher] = []
         if settings.watch and settings.roots:
-            watcher = SetWatcher(importer, settings.roots)
+            watchers.append(SetWatcher(importer, settings.roots))
+        if settings.watch and recording_importer.inbox.is_dir():
+            watchers.append(InboxWatcher(recording_importer))
+        elif settings.watch:
+            logger.info("no recording inbox at the configured path; takes are not watched")
+        for watcher in watchers:
             watcher.start()
         try:
             yield
         finally:
-            if watcher is not None:
+            for watcher in watchers:
                 watcher.stop()
             engine.dispose()
 
@@ -75,7 +86,7 @@ def create_app(settings: Settings | None = None, *, web_dir: Path = WEB_DIR) -> 
         return Health(status="ok", version=__version__)
 
     api = APIRouter(prefix="/api")
-    for module in (projects, notes, tags, releases, changes, checks):
+    for module in (projects, notes, tags, releases, changes, checks, recordings):
         api.include_router(module.router)
     app.include_router(api)
 

@@ -1,5 +1,15 @@
 import { describe, expect, it } from 'vitest'
-import { deviceLabel, formatBytes, formatDb, formatLength, formatRelative, formatScale, formatTempo } from './format'
+import {
+  deviceLabel,
+  formatBytes,
+  formatClock,
+  formatDb,
+  formatLength,
+  formatRelative,
+  formatScale,
+  formatTempo,
+  formatValue,
+} from './format'
 
 describe('format', () => {
   it('formats sizes', () => {
@@ -47,5 +57,13 @@ describe('format', () => {
     expect(formatRelative('2026-12-01T11:59:30Z', now)).toBe('just now')
     expect(formatRelative('2026-11-30T12:00:00Z', now)).toBe('yesterday')
     expect(formatRelative(null, now)).toBe('–')
+  })
+
+  it('formats measurements', () => {
+    expect(formatClock(92.4)).toBe('1:32')
+    expect(formatValue(null, 'LUFS')).toBe('–')
+    expect(formatValue(-9.84, 'LUFS')).toBe('−9.8 LUFS')
+    expect(formatValue(0.5, 'dB', 1, true)).toBe('+0.5 dB')
+    expect(formatValue(-0.123, '', 2, true)).toBe('−0.12')
   })
 })

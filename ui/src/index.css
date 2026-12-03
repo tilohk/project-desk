@@ -577,3 +577,7 @@ ol.plain {
     gap: 0.75rem;
   }
 }
+
+.time-ranges {
+  font-size: 0.85em;
+}

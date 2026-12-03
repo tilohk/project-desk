@@ -56,7 +56,13 @@ def music_root(tmp_path: Path) -> Path:
 
 @pytest.fixture
 def app_settings(tmp_path: Path, music_root: Path) -> Settings:
-    return Settings(data_dir=tmp_path / "data", roots=[music_root], watch=False, port=8765)
+    return Settings(
+        data_dir=tmp_path / "data",
+        roots=[music_root],
+        inbox=tmp_path / "inbox",
+        watch=False,
+        port=8765,
+    )
 
 
 @pytest.fixture

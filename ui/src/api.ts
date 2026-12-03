@@ -193,6 +193,8 @@ export interface Issue {
   value: number | null
   threshold: number | null
   unit: string | null
+  /** Audio issues: where in the take, in seconds. Empty for the whole take. */
+  time_ranges: { start_s: number; end_s: number }[]
   fingerprint: string
 }
 
@@ -209,6 +211,66 @@ export interface ProjectIssues {
   rules: CheckRule[]
 }
 
+export type Assignment = 'auto' | 'manual' | 'unassigned' | 'reference'
+export interface Recording {
+  id: number
+  started_at: string
+  duration_s: number
+  dropped_frames: number
+  source: string
+  file_name: string
+  project_id: number | null
+  project_name: string | null
+  version_id: number | null
+  version_saved_at: string | null
+  assignment: Assignment
+  analysis_status: 'done' | 'failed'
+  analysis_error: string | null
+  integrated_lufs: number | null
+  true_peak_dbtp: number | null
+  clipped_samples: number | null
+  issue_counts: Record<Severity, number>
+}
+export interface Measurements {
+  duration_s: number
+  sample_rate: number
+  integrated_lufs: number | null
+  short_term_max_lufs: number | null
+  loudness_range_lu: number | null
+  sample_peak_dbfs: number | null
+  true_peak_dbtp: number | null
+  clipped_samples: number
+  bands_db: Record<string, number> | null
+  low_end_correlation: number | null
+  low_end_side_to_mid_db: number | null
+  correlation: number | null
+}
+export interface RecordingDetail extends Recording {
+  live_metrics: Record<string, unknown>
+  measurements: Measurements | null
+  issues: Issue[]
+  genres: string[]
+  reference: { genres: string[]; count: number; bands_db: Record<string, number> } | null
+  rules: CheckRule[]
+}
+export interface Reference {
+  id: number
+  name: string
+  genre: string
+  recording_id: number | null
+  created_at: string
+  integrated_lufs: number | null
+  bands_db: Record<string, number> | null
+}
+/** Same bands as src/project_desk/analysis/models.py, in order. */
+export const BANDS: [string, string][] = [
+  ['sub', '20–60 Hz'],
+  ['bass', '60–200 Hz'],
+  ['low_mid', '200–500 Hz'],
+  ['mid', '500 Hz–2 kHz'],
+  ['high_mid', '2–5 kHz'],
+  ['air', '5–20 kHz'],
+]
 export const api = {
   projects(filter: ProjectFilter = {}): Promise<ProjectSummary[]> {
     const params = new URLSearchParams()
@@ -246,4 +308,18 @@ export const api = {
     request<Release>('PUT', `/releases/${id}/tracks`, { project_ids: projectIds }),
   deleteRelease: (id: number) => request<void>('DELETE', `/releases/${id}`),
   scan: () => request<ScanResult>('POST', '/scan'),
+  recordings: (filter: { projectId?: number; assignment?: Assignment } = {}) => {
+    const params = new URLSearchParams()
+    if (filter.projectId !== undefined) params.set('project_id', String(filter.projectId))
+    if (filter.assignment) params.set('assignment', filter.assignment)
+    const query = params.toString()
+    return request<Recording[]>('GET', `/recordings${query ? `?${query}` : ''}`)
+  },
+  recording: (id: number) => request<RecordingDetail>('GET', `/recordings/${id}`),
+  assignRecording: (id: number, projectId: number | null) =>
+    request<RecordingDetail>('PATCH', `/recordings/${id}`, { project_id: projectId }),
+  makeReference: (id: number, name: string, genre: string) =>
+    request<Reference>('POST', `/recordings/${id}/reference`, { name, genre }),
+  references: () => request<Reference[]>('GET', '/references'),
+  deleteReference: (id: number) => request<void>('DELETE', `/references/${id}`),
 }

@@ -11,7 +11,9 @@ dependencies = [
     "alembic>=1.20.1",
     "defusedxml>=0.7.1",
     "fastapi>=0.165.0",
+    "numpy>=2.5",
     "pydantic-settings>=2.16.3",
+    "scipy>=1.18",
     "sqlalchemy>=2.1.9",
     "uvicorn[standard]>=0.55.0",
     "watchdog>=7.1.1",
@@ -53,6 +55,8 @@ select = [
 [tool.ruff.lint.per-file-ignores]
 "tests/**" = ["S101"]  # assert is how pytest works
 "src/project_desk/db/migrations/versions/**" = ["E501"]  # generated migrations
+"src/project_desk/analysis/rules.py" = ["RUF001"]  # messages use − and – on purpose
+"tests/test_analysis.py" = ["S101", "RUF001"]  # asserts on those messages
 
 [tool.ruff.lint.flake8-tidy-imports]
 ban-relative-imports = "all"
@@ -62,6 +66,10 @@ python_version = "3.13"
 strict = true
 files = ["src", "tests"]
 warn_unreachable = true
+
+[[tool.mypy.overrides]]
+module = ["scipy", "scipy.*"]  # scipy ships no type information
+ignore_missing_imports = true
 
 [tool.pytest.ini_options]
 testpaths = ["tests"]

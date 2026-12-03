@@ -14,6 +14,15 @@ class Severity(StrEnum):
 SEVERITY_ORDER = {Severity.ERROR: 0, Severity.WARNING: 1, Severity.INFO: 2}
 
 
+class TimeRange(BaseModel):
+    """Where in a recording an issue happens, in seconds from the start of the take."""
+
+    model_config = ConfigDict(frozen=True, extra="forbid")
+
+    start_s: float
+    end_s: float
+
+
 class Issue(BaseModel):
     """One finding. Messages are written in code from measured or parsed values."""
 
@@ -30,6 +39,8 @@ class Issue(BaseModel):
     value: float | None = None
     threshold: float | None = None
     unit: str | None = None
+    #: Audio issues only: where in the take (empty when the issue is about the whole take).
+    time_ranges: tuple[TimeRange, ...] = ()
 
     @computed_field  # type: ignore[prop-decorator]
     @property
