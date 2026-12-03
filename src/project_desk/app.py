@@ -17,6 +17,7 @@ from project_desk.api import (
     checks,
     notes,
     projects,
+    recommendations,
     recordings,
     releases,
     report,
@@ -106,6 +107,7 @@ def create_app(settings: Settings | None = None, *, web_dir: Path = WEB_DIR) -> 
         recordings,
         suppressions,
         report,
+        recommendations,
     ):
         api.include_router(module.router)
     app.include_router(api)

@@ -42,7 +42,7 @@ dev = [
 [tool.ruff]
 line-length = 100
 target-version = "py313"
-src = ["src", "tests"]
+src = ["src", "tests", "evals"]
 
 [tool.ruff.lint]
 select = [
@@ -56,7 +56,10 @@ select = [
 "tests/**" = ["S101"]  # assert is how pytest works
 "src/project_desk/db/migrations/versions/**" = ["E501"]  # generated migrations
 "src/project_desk/analysis/rules.py" = ["RUF001"]  # messages use − and – on purpose
+"src/project_desk/recommend/actions.py" = ["RUF001"]  # same, in the action labels
+"src/project_desk/recommend/plan.py" = ["RUF001", "RUF003"]  # same, in the fix texts
 "tests/test_analysis.py" = ["S101", "RUF001"]  # asserts on those messages
+"tests/test_recommend.py" = ["S101", "RUF001"]  # asserts on baseline texts
 
 [tool.ruff.lint.flake8-tidy-imports]
 ban-relative-imports = "all"
@@ -64,7 +67,7 @@ ban-relative-imports = "all"
 [tool.mypy]
 python_version = "3.13"
 strict = true
-files = ["src", "tests"]
+files = ["src", "tests", "evals"]
 warn_unreachable = true
 
 [[tool.mypy.overrides]]

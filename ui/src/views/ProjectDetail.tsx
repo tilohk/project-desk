@@ -25,6 +25,7 @@ import {
 import { links } from '../router'
 import { useAsync } from '../useAsync'
 import { Checks } from './Checks'
+import { Recommendations } from './Recommendations'
 import { RecordingTable } from './Recordings'
 import { Report } from './Report'
 import { VersionChanges } from './VersionChanges'
@@ -105,6 +106,7 @@ export function ProjectDetail({ id }: { id: number }) {
       <div className="columns">
         <div>
           <Report key={`report:${data.status}:${reviewed}`} projectId={id} onChange={changed} />
+          <Recommendations key={`recommendations:${data.status}:${reviewed}`} projectId={id} />
           <Checks projectId={id} status={data.status} refresh={reviewed} onChange={changed} />
           <ProjectRecordings projectId={id} refresh={reviewed} />
           <TagEditor project={data} onChange={(tagIds) => run(() => api.setProjectTags(id, tagIds))} />
