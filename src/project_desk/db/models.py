@@ -47,6 +47,11 @@ class TagSource(StrEnum):
     AI_SUGGESTION = "ai_suggestion"
 
 
+class TagDecision(StrEnum):
+    ACCEPTED = "accepted"
+    REJECTED = "rejected"
+
+
 class ReleaseKind(StrEnum):
     SINGLE = "single"
     EP = "ep"
@@ -165,6 +170,27 @@ class ProjectTag(Base):
 
     project: Mapped[Project] = relationship(back_populates="tags")
     tag: Mapped[Tag] = relationship(back_populates="projects")
+
+
+class TagSuggestionDecision(Base):
+    """My answer to a tag suggestion (PLAN §6.3, ADR 0014).
+
+    A rejected tag is not suggested for the project again. The decisions are the history the
+    suggestions are scored on: precision is accepted / (accepted + rejected).
+    """
+
+    __tablename__ = "tag_suggestion_decisions"
+    __table_args__ = (UniqueConstraint("project_id", "tag_id"),)
+
+    id: Mapped[int] = mapped_column(primary_key=True)
+    project_id: Mapped[int] = mapped_column(
+        ForeignKey("projects.id", ondelete="CASCADE"), index=True
+    )
+    tag_id: Mapped[int] = mapped_column(ForeignKey("tags.id", ondelete="CASCADE"), index=True)
+    decision: Mapped[TagDecision] = mapped_column(str_enum(TagDecision))
+    #: The suggestion's lift when I answered (share of similar projects minus share overall).
+    score: Mapped[float]
+    created_at: Mapped[datetime] = mapped_column(default=utc_now)
 
 
 class Release(Base):

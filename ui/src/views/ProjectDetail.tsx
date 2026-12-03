@@ -8,6 +8,7 @@ import {
   type ProjectDetail as Detail,
   type ProjectStatus,
   type TagCategory,
+  type TagDecision,
 } from '../api'
 import { ErrorText, Loading } from '../components/Status'
 import { TagChip } from '../components/TagChip'
@@ -28,6 +29,7 @@ import { Checks } from './Checks'
 import { Recommendations } from './Recommendations'
 import { RecordingTable } from './Recordings'
 import { Report } from './Report'
+import { TagSuggestions } from './TagSuggestions'
 import { VersionChanges } from './VersionChanges'
 
 export function ProjectDetail({ id }: { id: number }) {
@@ -109,7 +111,11 @@ export function ProjectDetail({ id }: { id: number }) {
           <Recommendations key={`recommendations:${data.status}:${reviewed}`} projectId={id} />
           <Checks projectId={id} status={data.status} refresh={reviewed} onChange={changed} />
           <ProjectRecordings projectId={id} refresh={reviewed} />
-          <TagEditor project={data} onChange={(tagIds) => run(() => api.setProjectTags(id, tagIds))} />
+          <TagEditor
+            project={data}
+            onChange={(tagIds) => run(() => api.setProjectTags(id, tagIds))}
+            onAnswer={(tagId, decision) => run(() => api.answerTagSuggestion(id, tagId, decision))}
+          />
           <Notes
             notes={data.notes}
             onAdd={(text) => run(() => api.addNote(id, text))}
@@ -240,9 +246,11 @@ function DeviceList({ devices }: { devices: Device[] }) {
 function TagEditor({
   project,
   onChange,
+  onAnswer,
 }: {
   project: Detail
   onChange: (tagIds: number[]) => Promise<void>
+  onAnswer: (tagId: number, decision: TagDecision) => Promise<void>
 }) {
   const tags = useAsync(() => api.tags(), 'tags')
   const [name, setName] = useState('')
@@ -277,6 +285,7 @@ function TagEditor({
           />
         ))}
       </div>
+      <TagSuggestions projectId={project.id} refresh={current.join(',')} onAnswer={onAnswer} />
       {available.length > 0 && (
         <select
           aria-label="Add an existing tag"

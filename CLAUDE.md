@@ -24,8 +24,9 @@ Evals:
 |---|---|
 | Grade the recommendations against my expected fixes | `uv run python -m evals.recommendations.run` |
 | Case sheet to write the expected fixes from | `uv run python -m evals.recommendations.sheet > evals/recommendations/CASES.md` |
+| Score tag suggestions on my tags and answers (reads the real database read-only; output stays local) | `uv run python -m evals.tags.run` |
 
-The expected fixes in `evals/recommendations/expected.toml` are written by me, never generated, and a test holds `recommend/plan.py` to them (ADR 0013). No feature uses the local model: the removed change-summary (ADR 0008), report (ADR 0012) and recommendation (ADR 0013) model runners are in git history.
+The expected fixes in `evals/recommendations/expected.toml` are written by me, never generated, and a test holds `recommend/plan.py` to them (ADR 0013). No feature uses the local model: the removed change-summary (ADR 0008), report (ADR 0012) and recommendation (ADR 0013) model runners are in git history. Tag suggestions are code only too (ADR 0014).
 
 Web UI (in `ui/`, Node version pinned in `mise.toml`):
 
@@ -54,7 +55,9 @@ Before saying a change is done, run format, lint, mypy and tests (and the UI che
   - `takes/` the sidecar contract for recordings from audio_monitor and the take check (ADR 0010)
   - `llm/` client interface (local Ollama implementation) and run logging; no feature uses it now
   - `recommend/` technical fixes written in code (ADR 0013): the action list (`actions.py`), facts with track roles and device categories (`facts.py`), the fixes with shared causes and likely tracks (`plan.py`), gathering from the database (`service.py`)
+  - `tagging/` tag suggestions from similar projects (ADR 0014): set features (`features.py`), the TF-IDF neighbour vote (`suggest.py`), the library and my answers from the database (`service.py`)
 - `evals/recommendations/` cases built with the real rules, my expected fixes, grading and case sheet
+- `evals/tags/` leave-one-out on my tags against the most-common-tags baseline, and the precision of my answers
 - `ui/` — React + TypeScript web UI (Vite)
 - `tests/` — pytest tests; `tests/als_builder.py` builds synthetic Live Sets and `tests/synthetic_audio.py` synthetic problem audio (real sets and audio are never committed)
 - `schemas/` — JSON Schemas generated from Pydantic models (regenerate with `uv run python -m project_desk.takes.sidecar > schemas/take-sidecar.v1.json`)

@@ -348,6 +348,28 @@ table.compact td.in-group {
   background: var(--notes);
 }
 
+.suggestions h3 {
+  font-size: 0.9rem;
+  margin: 0.4rem 0;
+}
+
+.suggestion {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  gap: 0.4rem;
+  margin-bottom: 0.5rem;
+}
+
+.suggestion button {
+  padding: 0.15rem 0.6rem;
+}
+
+.suggestion-reason {
+  flex-basis: 100%;
+  font-size: 0.8rem;
+}
+
 .chip-remove {
   background: none;
   color: inherit;

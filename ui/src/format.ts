@@ -1,5 +1,6 @@
 // Shared with the backend so both show the same names (src/project_desk/als/device_names.py).
 import deviceNames from '../../src/project_desk/als/device_names.json'
+import type { TagSuggestion } from './api'
 
 const DEVICE_NAMES: Record<string, string> = deviceNames
 
@@ -92,4 +93,14 @@ export function formatValue(value: number | null, unit: string, digits = 1, sign
   if (value === null) return '–'
   const sign = value < 0 ? '−' : signed && value > 0 ? '+' : ''
   return `${sign}${Math.abs(value).toFixed(digits)}${unit ? ` ${unit}` : ''}`
+}
+
+/** "On 6 of the 10 most similar projects (a, b, c); 19 of 44 tagged projects overall." */
+export function tagSuggestionReason(s: TagSuggestion): string {
+  const names = s.similar.map((p) => p.name).join(', ')
+  const more = s.similar_with_tag > s.similar.length ? ', …' : ''
+  return (
+    `On ${s.similar_with_tag} of the ${s.similar_count} most similar projects (${names}${more}); ` +
+    `${s.library_with_tag} of ${s.library_count} tagged projects overall.`
+  )
 }

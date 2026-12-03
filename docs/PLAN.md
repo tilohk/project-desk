@@ -29,7 +29,7 @@ The project has two goals:
 - Technical project checks (from the `.als` file)
 - Audio recording in audio_monitor and audio analysis on the platform
 - Recommendations with an "artistic choice" option
-- AI tag suggestions, an MCP server
+- Tag suggestions from my own tagging history, an MCP server
 
 **Out of scope (for now):**
 - Multiple users, collaborators, hosting in the cloud
@@ -122,7 +122,7 @@ The project has two goals:
 ### 6.3 Notes, tags, releases
 
 - Normal create, edit, delete. Notes can be linked to a version ("noted at v14").
-- AI tag suggestions (phase 8) are shown as suggestions only. Accepting or rejecting one is stored and becomes test data.
+- Tag suggestions (phase 8, ADR 0014) come from the tags on the most similar projects, in code: features read from the set (tempo, track roles, devices, words in names, sample folders), weighted with TF-IDF, and a tag is suggested when it is clearly more common among the 10 nearest tagged projects than overall. Only my own tags are suggested, each with the projects it came from. They are shown as suggestions only; accepting or rejecting one is stored and becomes test data. A rejected tag is not suggested for that project again.
 
 ### 6.4 Project checks (from the `.als` file)
 
@@ -257,7 +257,7 @@ A threat model in `docs/threat-model.md`, based on the OWASP Top 10 for LLM appl
 | Suppression rules | Rule and issue combinations, including "worse than accepted" | Exact match |
 | Report | Open issues after artistic choices | Exact match, suppressed issues never appear (the model-written report was evaluated and removed, ADR 0012) |
 | Recommendations (model removed, ADR 0013) | Issue sets with set facts and hand-written expected fixes, injection attempts | Shared cause found, no harmful or invented action, grounding pass rate, compared with the code baseline |
-| Tag suggestions | My accept / reject history | Precision and recall |
+| Tag suggestions | Leave-one-out on my tagged projects, and my accept / reject answers | Precision and recall against suggesting my most common tags (0.53 vs 0.39 precision on 45 projects, ADR 0014); precision of my answers |
 
 - Evals run in CI for every change to prompts, models or thresholds. Results are stored, so the case study can show how scores changed over time.
 - Model changes are decided by eval results and cost, not by feel.
@@ -290,7 +290,7 @@ Each phase ends with something working and a short write-up.
 | **5. Audio analysis** ✅ | Inbox watcher, matching to projects, analysis, synthetic test files, references, trends | All synthetic problems detected correctly (done: EBU loudness cases, true peak, clipping, +6 dB band boosts, out-of-phase and wide bass, phase inversion with its time range; a real take was registered and measured) |
 | **6. Artistic choices and report** ✅ | Suppression rules ("artistic choice") with "worse than accepted", the report on open issues, UI. A model-written report was built and evaluated, then removed (ADR 0012) | Suppressed issues never appear in reports; "worse than accepted" works; eval decided the LLM's role |
 | **7. Recommendations** ✅ | Set facts (roles, device categories, faders), fixes from a fixed action list with shared causes and likely tracks, eval with my expected fixes. Model recommendations were built and evaluated, then removed (ADR 0013) | The model beats code in the eval, or it is removed (done: it didn't, and its one win went into code) |
-| **8. AI tag suggestions** | Suggestions with accept / reject, scoring from my history | Precision and recall measured |
+| **8. Tag suggestions** ✅ | Suggestions from similar projects in code, accept / reject stored, eval on my tags (ADR 0014) | Precision and recall measured (done: on 45 tagged projects, 0.53 precision and 0.27 recall at 2 suggestions per project, vs 0.39 and 0.29 for my 3 most common tags) |
 | **9. MCP server** | Read-only tools, documentation | Usable from Claude Code or Claude Desktop |
 | **10. Case study** | Write-up, architecture diagram, eval results, demo video (about 3 min), cleaned-up repos | Published in the portfolio |
 
@@ -311,6 +311,7 @@ Phase 4 is in a different repo and doesn't depend on phases 1–3, so it can be 
 - Recording is **manual** (a Record button in audio_monitor).
 - Recordings are matched to the **most recently saved project**, and can be reassigned in the UI.
 - Issues can be marked as **"artistic choice"** and are then filtered out in code before reporting; they come back only if they get clearly worse.
+- Tag suggestions are written in code, from my own tags on similar projects; no model was built for them (ADR 0014).
 - The report on open issues is written in code; the model's job is technical recommendations, not restating issues (ADR 0012).
 - Recommendations are written in code as well: the local model didn't beat rules on roles and devices (ADR 0013).
 - The platform is **local-only and single-user** for now.
