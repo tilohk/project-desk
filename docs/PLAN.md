@@ -29,14 +29,15 @@ The project has two goals:
 - Technical project checks (from the `.als` file)
 - Audio recording in audio_monitor and audio analysis on the platform
 - Recommendations with an "artistic choice" option
-- Tag suggestions from my own tagging history, an MCP server
+- Tag suggestions from my own tagging history
+- ~~An MCP server~~: deferred, see ADR 0015
 
 **Out of scope (for now):**
 - Multiple users, collaborators, hosting in the cloud
 - Per-track analysis (only the stereo master is recorded)
 - Automatic export or render from Ableton
 - Any creative or arrangement suggestions
-- A release planning agent (possible stretch goal after phase 9)
+- A release planning agent (possible stretch goal after the case study)
 
 ## 3. Architecture
 
@@ -56,7 +57,7 @@ The project has two goals:
                                 │  LLM layer (local Ollama): reports,            │
                                 │  tag suggestions — grounded + checked          │
                                 │                                     │          │
-                                │  SQLite ◀─ API (FastAPI) ─▶ Web UI, MCP server │
+                                │  SQLite ◀─ API (FastAPI) ─▶ Web UI             │
                                 └────────────────────────────────────────────────┘
 ```
 
@@ -74,7 +75,7 @@ The project has two goals:
 | **Suppression rules** | Removes issues marked as artistic choices before anything is reported. |
 | **LLM layer** | One small module per AI feature, each with its own prompt, output schema, test set and checks. |
 | **API + web UI** | Projects, versions, notes, tags, releases, reports. |
-| **MCP server** | Read-only access to project data for Claude and other MCP clients. |
+| ~~**MCP server**~~ | Deferred (ADR 0015): MCP clients run a cloud model, so it would send project data off the machine. |
 
 ## 4. Tech stack (recommended defaults, confirm before phase 0)
 
@@ -226,9 +227,11 @@ Technical fixes for the open issues, written in code (ADR 0013). Each fix is an 
 
 The local model was built for this with masked names, a per-request schema, grounding checks and the code fallback. It was grounded on every answer, but it named the wrong tracks and fixes more often than code (expected-fix recall 0.53 vs 0.66, no wrong fix 0.69 vs 1.00). Its only win, shared causes, became rules in code. It was removed (ADR 0013).
 
-### 6.11 MCP server
+### 6.11 MCP server (deferred)
 
-Read-only tools, for example: `list_projects`, `get_project`, `get_changes(project, since)`, `get_open_issues(project)`, `search_notes(query)`. No write tools in the first version. That's a deliberate security decision and goes in the case study.
+Planned: read-only tools such as `list_projects`, `get_project`, `get_changes(project, since)`, `get_open_issues(project)`, `search_notes(query)`.
+
+Not built (ADR 0015). The MCP clients I use (Claude Desktop, Claude Code) run a cloud model, so every tool result (names, issues, notes) would leave the machine, against ADR 0007. Track and sample names from `.als` files are untrusted, and MCP would hand them to an agent that can run tools. For one user with the web UI the benefit is small. Revisit with names masked by default, a local token and a new ADR, if questions across projects become a real need.
 
 ## 7. Security
 
@@ -244,7 +247,7 @@ A threat model in `docs/threat-model.md`, based on the OWASP Top 10 for LLM appl
 | API access from other apps on the machine | Bind to localhost only, a local token for the API, CORS limited to the UI |
 | Secrets | API key in macOS Keychain or a `.env` excluded from git; secret scanning in CI |
 | Privacy of unreleased music | Audio stays local, only numbers go to the API. Recordings are converted to FLAC or deleted after analysis (configurable). |
-| MCP server misuse | Read-only tools, localhost only |
+| MCP server misuse | No MCP server (ADR 0015) |
 
 ## 8. Quality: evals and tests
 
@@ -291,7 +294,7 @@ Each phase ends with something working and a short write-up.
 | **6. Artistic choices and report** ✅ | Suppression rules ("artistic choice") with "worse than accepted", the report on open issues, UI. A model-written report was built and evaluated, then removed (ADR 0012) | Suppressed issues never appear in reports; "worse than accepted" works; eval decided the LLM's role |
 | **7. Recommendations** ✅ | Set facts (roles, device categories, faders), fixes from a fixed action list with shared causes and likely tracks, eval with my expected fixes. Model recommendations were built and evaluated, then removed (ADR 0013) | The model beats code in the eval, or it is removed (done: it didn't, and its one win went into code) |
 | **8. Tag suggestions** ✅ | Suggestions from similar projects in code, accept / reject stored, eval on my tags (ADR 0014) | Precision and recall measured (done: on 45 tagged projects, 0.53 precision and 0.27 recall at 2 suggestions per project, vs 0.39 and 0.29 for my 3 most common tags) |
-| **9. MCP server** | Read-only tools, documentation | Usable from Claude Code or Claude Desktop |
+| **9. MCP server** (deferred) | Read-only tools, documentation | Deferred (ADR 0015): it would send project data to a cloud model and untrusted names to an agent with tools, for little benefit to one user |
 | **10. Case study** | Write-up, architecture diagram, eval results, demo video (about 3 min), cleaned-up repos | Published in the portfolio |
 
 Phase 4 is in a different repo and doesn't depend on phases 1–3, so it can be done in parallel.
@@ -311,6 +314,7 @@ Phase 4 is in a different repo and doesn't depend on phases 1–3, so it can be 
 - Recording is **manual** (a Record button in audio_monitor).
 - Recordings are matched to the **most recently saved project**, and can be reassigned in the UI.
 - Issues can be marked as **"artistic choice"** and are then filtered out in code before reporting; they come back only if they get clearly worse.
+- No MCP server for now: it would send project data to a cloud model (ADR 0015).
 - Tag suggestions are written in code, from my own tags on similar projects; no model was built for them (ADR 0014).
 - The report on open issues is written in code; the model's job is technical recommendations, not restating issues (ADR 0012).
 - Recommendations are written in code as well: the local model didn't beat rules on roles and devices (ADR 0013).
