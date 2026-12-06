@@ -1,10 +1,33 @@
-# Project desk (working title)
+# Project desk
 
-A local-first platform that keeps track of my Ableton Live projects: what changed between saves, what to do next, how projects are grouped into releases, and what technical problems the mix has. AI is used only where code can't do the job, and every AI output is checked against facts.
+A local-first platform that keeps track of my Ableton Live projects: what changed between saves, how projects are grouped into releases, and what is technically wrong with a mix.
 
-It is also a case study in integrating AI into real workflows with a focus on security, quality measurement and AI-assisted development. See [the plan](docs/PLAN.md), the [decision records](docs/adr/) and the [threat model](docs/threat-model.md).
+It is also a case study in AI integration: every AI feature had to beat plain code in a measured eval, or it was removed. The write-up is on my portfolio: [project desk](https://www.tilohk.dev/projects/project-desk).
 
-**Status:** phase 9 (MCP server) is deferred: MCP clients run a cloud model, so it would send project data off the machine and untrusted names to an agent with tools, for little benefit to one user ([ADR 0015](docs/adr/0015-no-mcp-server-for-now.md)). Next is the case study. Phase 8 (tag suggestions): each project is suggested the tags of the projects most like it, read from the set: tempo, track roles, devices, words in names and sample folders. Code only: on my 45 tagged projects it is right on 53% of its suggestions, against 39% for my most common tags. Suggestions come with the projects they came from, and accepting or rejecting them is stored for the next eval ([ADR 0014](docs/adr/0014-tag-suggestions.md)). Phase 7 (recommendations): every open problem gets a technical fix from a fixed list of actions that only cut or lower. Problems with one cause get one fix (the Main fader above 0 dB after the limiter is also the fix for the take's clipping), and band problems are put on the tracks whose role and devices make them the likely source. The local model was built for this with masked names and grounding checks; it passed every check but picked wrong fixes more often than code, so it was removed and its one win became rules in code ([ADR 0013](docs/adr/0013-recommendations.md)). Phase 6 (artistic choices and report): any issue can be marked as an artistic choice, for this project or all projects; it disappears from the checks, takes and report, and comes back only when a later take is clearly worse than the value I accepted. The project page lists the open issues of the latest save and the latest take, most severe first. A report written by the local model was built and evaluated, and removed because it didn't beat that list; the model's next job is technical recommendations ([ADR 0012](docs/adr/0012-artistic-choices-and-report.md)). Phase 5 (audio analysis): takes from audio_monitor's inbox are registered, matched to the project saved just before them, and measured: loudness (BS.1770 / EBU R128), true peak, clipping with time ranges, spectral balance against my references, low end stereo and phase. Issues come from thresholds in a config file and are tested on synthetic problem files ([ADR 0011](docs/adr/0011-audio-analysis.md)). Phase 4: audio_monitor records analysis takes (32-bit float WAV plus a JSON sidecar) into an inbox folder, and `project-desk-check-take` validates them against the contract ([ADR 0010](docs/adr/0010-recording-take-contract.md)). Phase 3: every project shows technical issues found in its latest save: missing samples, gain on the main and track faders, a missing limiter once the project is in mixing, and switched-off or empty tracks ([ADR 0009](docs/adr/0009-project-checks.md)). Every version shows what changed since the previous save, as one sentence per kind of change. An AI summary of the changes was built, evaluated and removed ([ADR 0008](docs/adr/0008-drop-ai-change-summaries.md)).
+## What it does
+
+- **Registers every Live Set** in the watched folders, with each save and Ableton backup as a version, and shows what changed between saves in one sentence per kind of change.
+- **Checks each set** like a linter: missing samples, gain on the Main and track faders, a missing limiter once a project is in mixing, switched-off or empty tracks ([ADR 0009](docs/adr/0009-project-checks.md)).
+- **Measures recorded takes** from [audio_monitor](https://github.com/tilohk/audio_monitor): loudness (EBU R128), true peak, clipping with time ranges, spectral balance against my references, low-end stereo width and phase ([ADR 0010](docs/adr/0010-recording-take-contract.md), [ADR 0011](docs/adr/0011-audio-analysis.md)).
+- **Lets me mark an issue as an artistic choice.** It stays hidden until a later take is clearly worse than the value I accepted ([ADR 0012](docs/adr/0012-artistic-choices-and-report.md)).
+- **Recommends technical fixes** from a fixed list of actions that only cut or lower, one fix per shared cause, aimed at the likely tracks ([ADR 0013](docs/adr/0013-recommendations.md)).
+- **Suggests tags** from my own tags on the most similar projects ([ADR 0014](docs/adr/0014-tag-suggestions.md)).
+
+Notes, tags and releases are plain create, edit and delete.
+
+## What the evals decided
+
+A local model (qwen3:8b in Ollama) was built, measured and removed three times, and code was kept:
+
+| Feature | Model | Code | ADR |
+|---|---|---|---|
+| Change summaries | 84% passed the checks on 4–10 changes, at most 33% on longer diffs | Grouped sentences, correct on all 428 real save pairs | [0008](docs/adr/0008-drop-ai-change-summaries.md) |
+| Report on open issues | 70% grounded against a 90% gate, 83 s per report | A sorted list of the open issues | [0012](docs/adr/0012-artistic-choices-and-report.md) |
+| Recommendations | Expected-fix recall 0.53, a wrong fix in 31% of answers | Recall 0.66 with no wrong fixes, 1.00 after its one win moved into code | [0013](docs/adr/0013-recommendations.md) |
+
+Tag suggestions were built in code from the start (0.53 precision vs 0.39 for my most common tags, [ADR 0014](docs/adr/0014-tag-suggestions.md)), and an MCP server was deferred because it would send project data to a cloud model ([ADR 0015](docs/adr/0015-no-mcp-server-for-now.md)).
+
+More: [the plan](docs/PLAN.md), the [decision records](docs/adr/), the [threat model](docs/threat-model.md) and the [AI development log](docs/ai-dev-log.md).
 
 ## Running it
 

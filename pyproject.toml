@@ -1,7 +1,7 @@
 [project]
 name = "project-desk"
 version = "0.1.0"
-description = "Local-first platform that tracks Ableton Live projects, their changes and mix issues, with grounded AI summaries."
+description = "Local-first platform that tracks Ableton Live projects, their changes and mix issues."
 readme = "README.md"
 authors = [
     { name = "Tilo Hauk" }

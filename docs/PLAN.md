@@ -295,7 +295,7 @@ Each phase ends with something working and a short write-up.
 | **7. Recommendations** ✅ | Set facts (roles, device categories, faders), fixes from a fixed action list with shared causes and likely tracks, eval with my expected fixes. Model recommendations were built and evaluated, then removed (ADR 0013) | The model beats code in the eval, or it is removed (done: it didn't, and its one win went into code) |
 | **8. Tag suggestions** ✅ | Suggestions from similar projects in code, accept / reject stored, eval on my tags (ADR 0014) | Precision and recall measured (done: on 45 tagged projects, 0.53 precision and 0.27 recall at 2 suggestions per project, vs 0.39 and 0.29 for my 3 most common tags) |
 | **9. MCP server** (deferred) | Read-only tools, documentation | Deferred (ADR 0015): it would send project data to a cloud model and untrusted names to an agent with tools, for little benefit to one user |
-| **10. Case study** | Write-up, architecture diagram, eval results, demo video (about 3 min), cleaned-up repos | Published in the portfolio |
+| **10. Case study** ✅ | Write-up with eval results on my portfolio, a cover from a synthetic demo library, cleaned-up README. The demo video and a separate architecture diagram were dropped | Published in the portfolio ([project desk](https://www.tilohk.dev/projects/project-desk), from tilohk/portfolio#25) |
 
 Phase 4 is in a different repo and doesn't depend on phases 1–3, so it can be done in parallel.
 
