@@ -59,6 +59,12 @@ def clock(seconds: float) -> str:
     return f"{whole // 60}:{whole % 60:02d}"
 
 
+def clock_range(start: float, end: float) -> str:
+    """``(4.2, 6.1)`` → ``0:04–0:06``; a range within one second is one time: ``0:04``."""
+    first, last = clock(start), clock(end)
+    return first if first == last else f"{first}–{last}"
+
+
 def _signed(value: float, unit: str) -> str:
     return f"{value:+.1f} {unit}".replace("-", "−")
 
@@ -277,7 +283,7 @@ def phase(ctx: AudioContext) -> list[Issue]:
             message=(
                 f"Correlation at or below {limits.max_correlation:g} for {total:.1f} s in "
                 f"{len(ranges)} range{'' if len(ranges) == 1 else 's'}, first "
-                f"{clock(first.start_s)}–{clock(first.end_s)}, lowest {lowest:+.2f}"
+                f"{clock_range(first.start_s, first.end_s)}, lowest {lowest:+.2f}"
             ).replace("-", "−"),
             target="main output",
             target_id="main",

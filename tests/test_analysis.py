@@ -19,6 +19,7 @@ from project_desk.analysis.rules import (
     AudioContext,
     ReferenceProfile,
     clock,
+    clock_range,
     run_audio_rules,
 )
 from project_desk.checks import Issue
@@ -345,3 +346,11 @@ def test_measurements_round_trip_through_json() -> None:
 @pytest.mark.parametrize(("value", "text"), [(0, "0:00"), (92.4, "1:32"), (3600, "60:00")])
 def test_clock(value: float, text: str) -> None:
     assert clock(value) == text
+
+
+@pytest.mark.parametrize(
+    ("start", "end", "text"),
+    [(4.2, 6.1, "0:04–0:06"), (0.2, 0.7, "0:00"), (59.5, 60.2, "0:59–1:00"), (12.0, 12.9, "0:12")],
+)
+def test_clock_range(start: float, end: float, text: str) -> None:
+    assert clock_range(start, end) == text

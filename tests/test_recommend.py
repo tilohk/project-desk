@@ -336,6 +336,12 @@ def test_phase_goes_to_tracks_with_stereo_effects() -> None:
     assert summary(plan_for([PHASE], KICK)) == [("check_polarity", ["i1"], [])]
 
 
+def test_phase_within_one_second_names_one_time() -> None:
+    short = PHASE.model_copy(update={"time_ranges": (TimeRange(start_s=0.2, end_s=0.6),)})
+    [item] = plan_for([short], KICK, track("p", "Pad", native("AutoPan")))
+    assert "cancel around 0:00." in item.text
+
+
 ALL_PROBLEMS = [MAIN, FADER, MISSING, TRUE_PEAK, LOW_MID, PHASE, CLIPPING, NO_LIMITER, HARSH, WIDE]
 
 
