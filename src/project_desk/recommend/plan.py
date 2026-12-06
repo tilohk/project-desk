@@ -20,6 +20,7 @@ from collections import defaultdict
 
 from pydantic import BaseModel
 
+from project_desk.analysis.rules import clock_range
 from project_desk.recommend.actions import ACTIONS, Action
 from project_desk.recommend.facts import Category, FactIssue, FactTrack, RecommendInput, Role
 
@@ -45,11 +46,6 @@ class Recommendation(BaseModel):
 
 def _db(value: float, unit: str = "dB") -> str:
     return f"{value:+.1f} {unit}".replace("-", _MINUS)
-
-
-def _clock(seconds: float) -> str:
-    whole = int(seconds)
-    return f"{whole // 60}:{whole % 60:02d}"
 
 
 def _names(names: list[str]) -> str:
@@ -259,7 +255,7 @@ class _Plan:
             where = ""
             if issue.ranges:
                 start, end = issue.ranges[0]
-                where = f" around {_clock(start)}–{_clock(end)}"
+                where = f" around {clock_range(start, end)}"
             wide = [t for t in _playing(self.facts.tracks) if _has(t, "stereo")]
             if wide:
                 names = self.track_names(wide)
