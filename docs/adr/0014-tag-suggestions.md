@@ -53,4 +53,14 @@ Caveats:
 - No model is involved, so there is no prompt, no grounding check and no cost. Names from `.als` files are untrusted, but here they are only split into words and compared with other projects' words in code. The reason names similar projects, which React renders as text.
 - Suggestions get better as I tag more: a tag becomes learnable at 3 projects. Rejections are per project; a tag rejected once is never suggested for that project again.
 - Features are computed from the latest save and cached in memory by version, so a request reads each snapshot once.
-- To watch: precision of my answers (`uv run python -m evals.tags.run`). If it stays well below the leave-one-out number, the settings are overfitted to the 45 projects.
+- To watch: precision of my answers (`uv run python -m evals.tags.run`). If it stays well below the leave-one-out number, the settings are overfitted to the 45 projects. On new projects only: see the update below.
+
+## Update (2026-12-07): no honest answer data yet
+
+The plan was to score my answers to suggestions. In practice my library is fully tagged by hand: 47 of 79 projects have tags, and the rest are recordings and dumps I won't work on again. On a fully tagged project, a suggestion is a tag I chose not to add, so rejecting it says I tagged completely, not that the suggester is wrong.
+
+The 12 answers so far show the split: 4 accepted, all on 2 projects that had no tags yet, and 8 rejected, all on 5 projects I had already tagged. The eval prints "precision 0.33 (n=12)", but that number mixes two questions and is not comparable with leave-one-out.
+
+- **The honest test is new projects:** suggestions answered before I tag a project myself. That data comes at the pace I start projects.
+- **Until then, leave-one-out is the measure.** On 47 projects it is 0.55 precision and 0.31 recall against 0.28 and 0.22 for my most common tags. The settings were still picked on these projects.
+- **Answers on already-tagged projects** measure tags I missed, not precision. I don't answer them in bulk.
